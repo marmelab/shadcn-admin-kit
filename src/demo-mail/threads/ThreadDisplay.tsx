@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import type { Thread } from "../types";
 import { Composer } from "./Composer";
-import { formatContacts } from "./formatContacts";
+import { formatContacts, getToContacts } from "./formatContacts";
 import { getInitials } from "./getInitials";
 import { MessageList } from "./MessageList";
 import { type ReplyMode, ReplyForm } from "./ReplyForm";
@@ -38,7 +38,7 @@ const ThreadView = ({ thread }: { thread: Thread }) => {
         </Avatar>
         <div className="grid min-w-0 gap-1">
           <div className="font-semibold">
-            {formatContacts([thread, ...thread.to])}
+            {formatContacts(getToContacts(thread))}
           </div>
           <div className="text-xs">{thread.subject}</div>
           <div className="text-xs">

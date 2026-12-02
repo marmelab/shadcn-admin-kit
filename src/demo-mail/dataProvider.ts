@@ -3,6 +3,7 @@ import { withLifecycleCallbacks } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
 import { account } from "./account";
 import { generateData, toSnippet } from "./data/generateData";
+import { getToContacts } from "./threads/formatContacts";
 import type { Contact, Message, Thread } from "./types";
 
 const fakeRest = fakeRestDataProvider(generateData(), true, 300);
@@ -218,7 +219,7 @@ export const dataProvider = withLifecycleCallbacks(baseDataProvider, [
           thread_id: thread.id,
           author: "me",
           ...account,
-          to: [{ name: thread.name, email: thread.email }, ...thread.to],
+          to: getToContacts(thread),
           cc: thread.cc,
           message: thread.draft ?? "",
           timestamp: new Date().toISOString(),

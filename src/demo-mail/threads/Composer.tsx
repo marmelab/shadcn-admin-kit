@@ -5,7 +5,6 @@ import { useWatch } from "react-hook-form";
 import {
   email,
   Form,
-  required,
   useCreate,
   useDataProvider,
   useDelete,
@@ -23,6 +22,7 @@ import { TextInput } from "@/components/admin/text-input";
 import { Separator } from "@/components/ui/separator";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { Thread } from "../types";
+import { getToContacts } from "./formatContacts";
 import { refreshCounters } from "./threadCache";
 import { getComposeState, useCloseThread } from "./useThreadActions";
 
@@ -57,6 +57,17 @@ const validateAddresses = (value?: string) => {
     args: { smart_count: invalid.length, addresses: invalid.join(", ") },
   };
 };
+
+/**
+ * The To field needs an address: required() accepts a value made of
+ * separators only, like ",".
+ */
+const requireAddresses = Object.assign(
+  (value?: string) =>
+    parseAddresses(value).length === 0 ? "ra.validation.required" : undefined,
+  // Shows the required mark on the label
+  { isRequired: true },
+);
 
 const toContacts = (addresses: string[]) =>
   addresses.map((address) => ({ name: address, email: address }));
@@ -164,7 +175,7 @@ const ComposerForm = ({
   const [initialValues] = useState<DraftValues>(() => {
     const forwarded = draft ? {} : getComposeState(location.state)?.values;
     return {
-      email: draft ? joinAddresses([draft, ...draft.to]) : "",
+      email: draft ? joinAddresses(getToContacts(draft)) : "",
       cc: draft ? joinAddresses(draft.cc) : "",
       subject: draft?.subject ?? forwarded?.subject ?? "",
       draft: draft?.draft ?? forwarded?.draft ?? "",
@@ -240,7 +251,7 @@ const ComposerForm = ({
           label="mail.compose.to"
           {...addressInputProps}
           autoFocus={!draft}
-          validate={[required(), validateAddresses]}
+          validate={[requireAddresses, validateAddresses]}
         />
         <TextInput
           source="cc"
@@ -464,18 +475,17 @@ const useDraftSaver = (draft?: Thread, composeId?: number) => {
       isClosed.current = true;
       const succeeded = await run(task);
       isClosed.current = succeeded;
+      // A closed draft is not reopened by its editor through the history
+      if (succeeded && composeId != null) composeDrafts.delete(composeId);
       return succeeded;
     },
-    [run],
+    [run, composeId],
   );
 
   const send = useCallback(
     (values: Partial<DraftValues>) =>
-      close(async () => {
-        await write({ ...toThreadData(values), folder: "sent" });
-        if (composeId != null) composeDrafts.delete(composeId);
-      }),
-    [close, write, composeId],
+      close(() => write({ ...toThreadData(values), folder: "sent" })),
+    [close, write],
   );
 
   const discard = useCallback(
@@ -488,10 +498,9 @@ const useDraftSaver = (draft?: Thread, composeId?: number) => {
           { id: previousData.id, previousData },
           { mutationMode: "pessimistic", returnPromise: true },
         );
-        if (composeId != null) composeDrafts.delete(composeId);
         refreshCounters(queryClient, [previousData]);
       }),
-    [close, deleteOne, queryClient, composeId],
+    [close, deleteOne, queryClient],
   );
 
   return { save, send, discard };
