@@ -30,8 +30,11 @@ const ThreadView = ({ thread }: { thread: Thread }) => {
 
   return (
     <div className="flex min-h-full flex-col">
-      <ThreadToolbar replyMode={replyMode} onReplyModeChange={setReplyMode} />
-      <Separator />
+      {/* Sticky, so that a long thread can be left or acted on from its end */}
+      <div className="sticky top-0 z-10 bg-background">
+        <ThreadToolbar replyMode={replyMode} onReplyModeChange={setReplyMode} />
+        <Separator />
+      </div>
       <div className="flex items-start gap-4 p-4 text-sm">
         <Avatar>
           <AvatarFallback>{getInitials(thread.name)}</AvatarFallback>

@@ -14,6 +14,7 @@ import {
   useCloseThread,
   useUpdateThread,
 } from "./useThreadActions";
+import { touchTarget } from "./touchTarget";
 
 /**
  * A thread of the list: a link to the thread, next to its selection checkbox
@@ -50,10 +51,11 @@ export const ThreadListItem = ({
           "border-blue-300 bg-blue-50 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:hover:bg-blue-950/60",
       )}
     >
-      <div className="flex flex-col items-center gap-3 py-3.5 pl-3">
+      {/* Spaced on touch screens, so that the tap targets do not overlap */}
+      <div className="flex flex-col items-center gap-3 py-3.5 pl-3 pointer-coarse:gap-7">
         <Checkbox
           // Visible on the grey background of the open thread
-          className="bg-background"
+          className={cn("bg-background", touchTarget)}
           checked={checked}
           onCheckedChange={(_, { event }) =>
             onCheck((event as MouseEvent).shiftKey ?? false)
@@ -157,7 +159,7 @@ const StarToggle = ({ thread }: { thread: Thread }) => {
     <Button
       variant="ghost"
       size="icon"
-      className="-m-1.5 size-7"
+      className={cn("-m-1.5 size-7", touchTarget)}
       aria-pressed={starred}
       aria-label={translate(
         starred ? "mail.action.unstar" : "mail.action.star",

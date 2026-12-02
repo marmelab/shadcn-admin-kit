@@ -3,6 +3,10 @@ import englishMessages from "ra-language-english";
 
 const customEnglishMessages: TranslationMessages = {
   ...englishMessages,
+  ra: {
+    ...englishMessages.ra,
+    action: { ...englishMessages.ra.action, clear_search: "Clear search" },
+  },
   resources: {
     threads: { name: "Conversation |||| Conversations" },
     messages: { name: "Message |||| Messages" },
@@ -70,6 +74,7 @@ const customEnglishMessages: TranslationMessages = {
       cc: "Cc:",
     },
     action: {
+      toggle_sidebar: "Toggle sidebar",
       back: "Back",
       archive: "Archive",
       move_to_junk: "Move to junk",
@@ -107,6 +112,8 @@ const customEnglishMessages: TranslationMessages = {
       discard_many_content: "This action cannot be undone.",
     },
     notification: {
+      list: "Notifications",
+      close: "Close",
       moved: "Conversation moved to %{folder}",
       moved_many:
         "Conversation moved to %{folder} |||| %{smart_count} conversations moved to %{folder}",

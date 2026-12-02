@@ -22,7 +22,6 @@ import {
 import { Confirm } from "@/components/admin/confirm";
 import { IconButtonWithTooltip } from "@/components/admin/icon-button-with-tooltip";
 import { Separator } from "@/components/ui/separator";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { Message, Thread } from "../types";
 import { formatContacts } from "./formatContacts";
@@ -35,6 +34,7 @@ import {
   useCloseThread,
   useMoveThread,
 } from "./useThreadActions";
+import { useIsSinglePane } from "./useIsSinglePane";
 
 /**
  * Each move button becomes "back to inbox" when the thread is already in the
@@ -51,7 +51,7 @@ export const ThreadToolbar = ({
   onReplyModeChange: (mode: ReplyMode) => void;
 }) => {
   const thread = useRecordContext<Thread>();
-  const isMobile = useIsMobile();
+  const isSinglePane = useIsSinglePane();
   const closeThread = useCloseThread();
   const moveThread = useMoveThread();
   if (!thread) return null;
@@ -62,9 +62,10 @@ export const ThreadToolbar = ({
     focusReplyInput();
   };
 
+  // No gaps on the narrowest phones, where the 8 buttons barely fit
   return (
-    <div className="flex items-center gap-1 p-2">
-      {isMobile ? (
+    <div className="flex items-center gap-0 p-2 min-[360px]:gap-1">
+      {isSinglePane ? (
         <IconButtonWithTooltip label="mail.action.back" onClick={closeThread}>
           <ArrowLeft />
         </IconButtonWithTooltip>
@@ -109,7 +110,7 @@ export const ThreadToolbar = ({
           <Trash2 />
         </IconButtonWithTooltip>
       )}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-0 min-[360px]:gap-1">
         <IconButtonWithTooltip
           label="mail.action.reply"
           aria-pressed={activeMode === "reply"}
@@ -128,7 +129,7 @@ export const ThreadToolbar = ({
           <ReplyAll />
         </IconButtonWithTooltip>
         <ForwardButton thread={thread} />
-        <Separator orientation="vertical" className="mx-1" />
+        <Separator orientation="vertical" className="mx-0.5 min-[360px]:mx-1" />
         <ThreadMoreMenu />
       </div>
     </div>

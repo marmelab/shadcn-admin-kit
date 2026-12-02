@@ -32,6 +32,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import type { Folder, Thread } from "../types";
 import { refreshCounters } from "./threadCache";
 import {
@@ -39,6 +40,7 @@ import {
   useMoveThreads,
   useUpdateThreads,
 } from "./useThreadActions";
+import { touchTarget } from "./touchTarget";
 
 /**
  * Select all checkbox and actions on the checked threads (or on the whole
@@ -60,7 +62,15 @@ export const ThreadBulkActions = ({ selectedId }: { selectedId?: number }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
-  if (!data || data.length === 0) return null;
+  if (!data) return null;
+  // An empty view keeps its Refresh and More buttons
+  if (data.length === 0) {
+    return (
+      <div className={toolbarClassName}>
+        <ViewActions />
+      </div>
+    );
+  }
   const checked = data.filter((thread) => selectedIds.includes(thread.id));
   const allChecked = checked.length === data.length;
   // Drafts stay in their folder: a selection mixing drafts and other threads
@@ -85,10 +95,13 @@ export const ThreadBulkActions = ({ selectedId }: { selectedId?: number }) => {
   };
 
   return (
-    <div className="sticky top-0 z-10 -mx-1 mb-2 flex h-11 items-center gap-1 bg-background px-1">
+    <div className={toolbarClassName}>
       <Checkbox
         // The kit checkbox has no indeterminate icon: a dash replaces the check
-        className="ml-2 data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:[&_svg]:hidden data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current data-indeterminate:before:content-['']"
+        className={cn(
+          touchTarget,
+          "ml-2 data-indeterminate:border-primary data-indeterminate:bg-primary dark:data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:[&_svg]:hidden data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current data-indeterminate:before:content-['']",
+        )}
         checked={allChecked}
         indeterminate={checked.length > 0 && !allChecked}
         onCheckedChange={() =>
@@ -103,8 +116,17 @@ export const ThreadBulkActions = ({ selectedId }: { selectedId?: number }) => {
         <ViewActions />
       ) : (
         <>
-          <span className="mr-auto text-sm text-muted-foreground">
-            {translate("mail.list.selected", { smart_count: checked.length })}
+          <span className="mr-auto min-w-0 truncate text-sm text-muted-foreground">
+            {/* The narrowest phones only have room for the count, screen readers
+                get the full text */}
+            <span className="min-[360px]:hidden" aria-hidden>
+              {checked.length}
+            </span>
+            <span className="max-[359px]:sr-only">
+              {translate("mail.list.selected", {
+                smart_count: checked.length,
+              })}
+            </span>
           </span>
           {movable.length === 0 ? (
             <DeleteButton
@@ -183,6 +205,9 @@ export const ThreadBulkActions = ({ selectedId }: { selectedId?: number }) => {
   );
 };
 
+const toolbarClassName =
+  "sticky top-0 z-10 -mx-1 mb-2 flex h-11 items-center gap-1 bg-background px-1";
+
 /** Threads of the loaded list a selection shortcut checks, like Gmail */
 const selections: Record<string, (thread: Thread) => boolean> = {
   all: () => true,
@@ -203,6 +228,9 @@ const SelectMenu = () => {
           <Button
             variant="ghost"
             size="icon-xs"
+            // Away from the checkbox on touch screens, so that the tap
+            // targets do not overlap
+            className={cn(touchTarget, "pointer-coarse:ml-5")}
             aria-label={translate("mail.list.select_by")}
           />
         }

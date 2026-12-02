@@ -20,11 +20,11 @@ import { SaveButton } from "@/components/admin/form";
 import { IconButtonWithTooltip } from "@/components/admin/icon-button-with-tooltip";
 import { TextInput } from "@/components/admin/text-input";
 import { Separator } from "@/components/ui/separator";
-import { useIsMobile } from "@/hooks/use-mobile";
 import type { Thread } from "../types";
 import { getToContacts } from "./formatContacts";
 import { refreshCounters } from "./threadCache";
 import { getComposeState, useCloseThread } from "./useThreadActions";
+import { useIsSinglePane } from "./useIsSinglePane";
 
 /** The form values: the recipients are typed as lists of addresses */
 interface DraftValues {
@@ -165,7 +165,7 @@ const ComposerForm = ({
 }) => {
   const translate = useTranslate();
   const location = useLocation();
-  const isMobile = useIsMobile();
+  const isSinglePane = useIsSinglePane();
   const notify = useNotify();
   const refresh = useRefresh();
   const closeThread = useCloseThread();
@@ -213,30 +213,36 @@ const ComposerForm = ({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-1 p-2">
-        {isMobile ? (
-          <IconButtonWithTooltip label="mail.action.back" onClick={closeThread}>
-            <ArrowLeft />
+      {/* Sticky, so that Back and Discard stay at hand */}
+      <div className="sticky top-0 z-10 bg-background">
+        <div className="flex items-center gap-1 p-2">
+          {isSinglePane ? (
+            <IconButtonWithTooltip
+              label="mail.action.back"
+              onClick={closeThread}
+            >
+              <ArrowLeft />
+            </IconButtonWithTooltip>
+          ) : null}
+          <h2 className="px-2 text-sm font-semibold">
+            {translate(
+              draft
+                ? "mail.compose.draft"
+                : isForward
+                  ? "mail.compose.forward"
+                  : "mail.compose.title",
+            )}
+          </h2>
+          <IconButtonWithTooltip
+            label="mail.action.discard"
+            className="ml-auto"
+            onClick={handleDiscard}
+          >
+            <Trash2 />
           </IconButtonWithTooltip>
-        ) : null}
-        <h2 className="px-2 text-sm font-semibold">
-          {translate(
-            draft
-              ? "mail.compose.draft"
-              : isForward
-                ? "mail.compose.forward"
-                : "mail.compose.title",
-          )}
-        </h2>
-        <IconButtonWithTooltip
-          label="mail.action.discard"
-          className="ml-auto"
-          onClick={handleDiscard}
-        >
-          <Trash2 />
-        </IconButtonWithTooltip>
+        </div>
+        <Separator />
       </div>
-      <Separator />
       <Form
         record={initialValues}
         onSubmit={handleSend}

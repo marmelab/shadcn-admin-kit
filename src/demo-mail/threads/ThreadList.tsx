@@ -12,7 +12,6 @@ import { ListView } from "@/components/admin/list";
 import { SearchInput } from "@/components/admin/search-input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { defaultFolder } from "../types";
 import { Composer } from "./Composer";
@@ -22,14 +21,15 @@ import { NoThreadSelected, ThreadDisplay } from "./ThreadDisplay";
 import { ThreadListItems } from "./ThreadListItems";
 import { ThreadListTitle } from "./ThreadListTitle";
 import { getComposeState } from "./useThreadActions";
+import { useIsSinglePane } from "./useIsSinglePane";
 
 const filters = [<SearchInput key="q" source="q" alwaysOn />];
 
 /**
  * The resource only defines a list view, so /threads/:id/show and
  * /threads/create also render this component: it shows the list next to the
- * selected thread or the new message on desktop, and one of them at a time on
- * mobile.
+ * selected thread or the new message on wide screens, and one of them at a
+ * time on narrow ones.
  */
 export const ThreadList = () => {
   const match = useMatch({ path: "/threads/:id/show", end: false });
@@ -46,20 +46,21 @@ export const ThreadList = () => {
   if (stateComposeId != null && !compose.seen.includes(stateComposeId)) {
     setCompose({ id: stateComposeId, seen: [...compose.seen, stateComposeId] });
   }
-  const isMobile = useIsMobile();
+  const isSinglePane = useIsSinglePane();
   const hasPanel = selectedId != null || isComposing;
-  // On mobile, the list is hidden rather than unmounted while a thread is
-  // open, so that it keeps its scroll position
-  const hideList = isMobile && hasPanel;
-  const showPanel = !isMobile || hasPanel;
+  // On a single pane, the list is hidden rather than unmounted while a thread
+  // is open, so that it keeps its scroll position
+  const hideList = isSinglePane && hasPanel;
+  const showPanel = !isSinglePane || hasPanel;
   const listRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="flex min-h-0 flex-1">
+    // min-w-0: a long sender name truncates instead of widening the page
+    <div className="flex min-h-0 min-w-0 flex-1">
       <div
         ref={listRef}
         className={cn(
-          "relative flex w-full shrink-0 flex-col overflow-y-auto overscroll-contain px-4 md:w-[400px] md:border-r [&_.filter-field]:grow",
+          "relative flex w-full min-w-0 shrink-0 flex-col overflow-y-auto overscroll-contain px-4 lg:w-[400px] lg:border-r [&_.filter-field]:grow",
           hideList && "hidden",
         )}
       >
@@ -86,7 +87,9 @@ export const ThreadList = () => {
         // Keyed so that each thread opens scrolled to the top, and each New
         // message or Forward click gets a new editor
         <div
-          className="relative min-w-0 flex-1 overflow-y-auto overscroll-contain"
+          // The scroll padding keeps a focused field and its label below the
+          // sticky toolbar
+          className="relative min-w-0 flex-1 scroll-pt-24 overflow-y-auto overscroll-contain"
           key={isComposing ? `create-${compose.id}` : selectedId}
         >
           {isComposing ? (

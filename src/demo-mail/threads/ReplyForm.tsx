@@ -13,11 +13,13 @@ import { BooleanInput } from "@/components/admin/boolean-input";
 import { SaveButton } from "@/components/admin/form";
 import { TextInput } from "@/components/admin/text-input";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { account } from "../account";
 import type { Thread } from "../types";
 import { canReplyAll } from "./canReplyAll";
 import { formatContacts } from "./formatContacts";
 import { focusReplyInput, replyInputId } from "./useThreadActions";
+import { touchTarget } from "./touchTarget";
 
 export type ReplyMode = "reply" | "replyAll";
 
@@ -95,7 +97,7 @@ export const ReplyForm = ({
               type="button"
               variant="link"
               size="sm"
-              className="ml-auto h-auto p-0 text-xs"
+              className={cn("ml-auto h-auto p-0 text-xs", touchTarget)}
               onClick={switchMode}
             >
               {translate(

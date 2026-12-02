@@ -1,6 +1,6 @@
 import type { ErrorInfo } from "react";
 import { Suspense, useState } from "react";
-import type { CoreLayoutProps } from "ra-core";
+import { useTranslate, type CoreLayoutProps } from "ra-core";
 import { ErrorBoundary } from "react-error-boundary";
 import { Error } from "@/components/admin/error";
 import { Loading } from "@/components/admin/loading";
@@ -17,6 +17,7 @@ import { MailSidebar } from "./MailSidebar";
  * independently.
  */
 export const MailLayout = ({ children }: CoreLayoutProps) => {
+  const translate = useTranslate();
   const [errorInfo, setErrorInfo] = useState<ErrorInfo | undefined>(undefined);
   const handleError = (_: unknown, info: ErrorInfo) => {
     setErrorInfo(info);
@@ -33,11 +34,17 @@ export const MailLayout = ({ children }: CoreLayoutProps) => {
           "flex h-svh flex-col",
         )}
       >
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 md:h-12">
-          <SidebarTrigger className="scale-125 sm:scale-100" />
-          <div className="flex-1" />
-          <LocalesMenuButton />
-          <ThemeModeToggle />
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <SidebarTrigger
+            className="scale-125 sm:scale-100"
+            aria-label={translate("mail.action.toggle_sidebar")}
+          />
+          {/* The kit hides the language and theme menus on phones, where the
+              mail app has no other place for them */}
+          <div className="ml-auto flex items-center gap-2 [&>button]:inline-flex pointer-coarse:[&>button]:size-11">
+            <LocalesMenuButton />
+            <ThemeModeToggle />
+          </div>
         </header>
         <ErrorBoundary
           onError={handleError}
@@ -54,7 +61,12 @@ export const MailLayout = ({ children }: CoreLayoutProps) => {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <Notification />
+      <Notification
+        containerAriaLabel={translate("mail.notification.list")}
+        toastOptions={{
+          closeButtonAriaLabel: translate("mail.notification.close"),
+        }}
+      />
     </SidebarProvider>
   );
 };

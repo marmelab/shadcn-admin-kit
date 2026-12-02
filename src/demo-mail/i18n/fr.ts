@@ -3,6 +3,13 @@ import frenchMessages from "ra-language-french";
 
 const customFrenchMessages: TranslationMessages = {
   ...frenchMessages,
+  ra: {
+    ...frenchMessages.ra,
+    action: {
+      ...frenchMessages.ra.action,
+      clear_search: "Effacer la recherche",
+    },
+  },
   resources: {
     threads: { name: "Conversation |||| Conversations" },
     messages: { name: "Message |||| Messages" },
@@ -70,6 +77,7 @@ const customFrenchMessages: TranslationMessages = {
       cc: "Cc :",
     },
     action: {
+      toggle_sidebar: "Afficher ou masquer le menu",
       back: "Retour",
       archive: "Archiver",
       move_to_junk: "Déplacer vers les indésirables",
@@ -107,6 +115,8 @@ const customFrenchMessages: TranslationMessages = {
       discard_many_content: "Cette action est irréversible.",
     },
     notification: {
+      list: "Notifications",
+      close: "Fermer",
       moved: "Conversation déplacée : %{folder}",
       moved_many:
         "Conversation déplacée : %{folder} |||| %{smart_count} conversations déplacées : %{folder}",

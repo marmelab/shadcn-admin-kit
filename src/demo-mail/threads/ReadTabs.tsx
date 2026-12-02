@@ -28,7 +28,8 @@ export const ReadTabs = () => {
       value={value}
       onValueChange={(newValue) => handleChange(newValue === "unread")}
     >
-      <TabsList>
+      {/* Taller on touch screens, for the tap target size */}
+      <TabsList className="pointer-coarse:group-data-horizontal/tabs:h-11">
         <TabsTrigger value="all">{translate("mail.tabs.all")}</TabsTrigger>
         <TabsTrigger value="unread">
           {translate("mail.tabs.unread")}
