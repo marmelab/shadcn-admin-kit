@@ -134,6 +134,8 @@ const customEnglishMessages: TranslationMessages = {
       to: "To",
       cc: "Cc",
       addresses_help: "Separate the addresses with commas",
+      invalid_addresses:
+        "Invalid address: %{addresses} |||| Invalid addresses: %{addresses}",
       subject: "Subject",
       placeholder: "Write your message...",
       saving: "Saving...",

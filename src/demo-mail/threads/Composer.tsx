@@ -34,16 +34,29 @@ interface DraftValues {
   draft: string;
 }
 
+/**
+ * The addresses are separated by commas, like in a multiple email input: the
+ * browser suggests the contacts for the part after the last comma.
+ */
 const parseAddresses = (value?: string) =>
-  (value ?? "").split(/[\s,;]+/).filter(Boolean);
+  (value ?? "")
+    .split(",")
+    .map((address) => address.trim())
+    .filter(Boolean);
 
 const validateAddress = email();
 
-/** Each address must be valid */
-const validateAddresses = (value?: string) =>
-  parseAddresses(value)
-    .map((address) => validateAddress(address, {}))
-    .find(Boolean);
+/** Each address must be valid, the error names the invalid ones */
+const validateAddresses = (value?: string) => {
+  const invalid = parseAddresses(value).filter((address) =>
+    validateAddress(address, {}),
+  );
+  if (invalid.length === 0) return undefined;
+  return {
+    message: "mail.compose.invalid_addresses",
+    args: { smart_count: invalid.length, addresses: invalid.join(", ") },
+  };
+};
 
 const toContacts = (addresses: string[]) =>
   addresses.map((address) => ({ name: address, email: address }));
@@ -216,8 +229,8 @@ const ComposerForm = ({
       <Form
         record={initialValues}
         onSubmit={handleSend}
-        // The browser rejects the addresses separated by spaces or semicolons
-        // in an email input: validateAddresses checks them instead
+        // validateAddresses shows the invalid addresses inline, like the
+        // other errors, instead of the browser tooltip
         noValidate
         className="flex flex-1 flex-col gap-4 p-4"
       >
@@ -256,7 +269,7 @@ const ComposerForm = ({
 
 const contactListId = "compose-contacts";
 
-/** The To and Cc inputs accept the same separators and suggest the contacts */
+/** The To and Cc inputs take addresses separated by commas and suggest the contacts */
 const addressInputProps = {
   helperText: "mail.compose.addresses_help",
   // A multiple email input suggests the contacts for the last address

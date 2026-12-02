@@ -135,6 +135,8 @@ const customFrenchMessages: TranslationMessages = {
       to: "À",
       cc: "Cc",
       addresses_help: "Séparez les adresses par des virgules",
+      invalid_addresses:
+        "Adresse invalide : %{addresses} |||| Adresses invalides : %{addresses}",
       subject: "Objet",
       placeholder: "Rédigez votre message...",
       saving: "Enregistrement...",
