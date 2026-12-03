@@ -1,29 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import type { Thread } from "../types";
+import { makeThread } from "../test/fixtures";
 import {
   refreshCounters,
   removeFromStaleLists,
   seedRecordCache,
 } from "./threadCache";
-
-const makeThread = (overrides: Partial<Thread> = {}): Thread => ({
-  id: 1,
-  subject: "Hello",
-  folder: "inbox",
-  category: "primary",
-  labels: [],
-  read: false,
-  starred: false,
-  muted: false,
-  name: "Alice",
-  email: "alice@example.com",
-  to: [],
-  cc: [],
-  snippet: "",
-  updated_at: "2026-01-01T00:00:00.000Z",
-  ...overrides,
-});
 
 const listKey = (filter: Record<string, unknown>, perPage = 20) => [
   "threads",
@@ -136,7 +118,7 @@ describe("refreshCounters", () => {
       queryClient.setQueryData(key, { data: [], total: 0 });
     }
 
-    await refreshCounters(queryClient, [makeThread()]);
+    await refreshCounters(queryClient, [makeThread({ read: false })]);
 
     const isInvalidated = (key: unknown[]) =>
       queryClient.getQueryState(key)?.isInvalidated;

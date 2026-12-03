@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import {
   CreateBase,
@@ -9,9 +9,12 @@ import {
   useSaveContext,
   useTranslate,
 } from "ra-core";
-import { BooleanInput } from "@/components/admin/boolean-input";
+import {
+  BooleanInput,
+  type BooleanInputProps,
+} from "@/components/admin/boolean-input";
 import { SaveButton } from "@/components/admin/form";
-import { TextInput, type TextInputProps } from "@/components/admin/text-input";
+import { TextInput } from "@/components/admin/text-input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { account } from "../account";
@@ -63,7 +66,7 @@ export const ReplyForm = ({
         ...account,
         to,
         cc,
-        message: data.message,
+        message: data.message.trim(),
         // Only when toggled, to spare the data provider a thread update
         ...(!!data.mute !== thread.muted ? { mute: !!data.mute } : {}),
         timestamp: new Date().toISOString(),
@@ -81,60 +84,64 @@ export const ReplyForm = ({
       }}
     >
       <Form key={formKey} className="flex flex-col gap-4 p-4">
-        <div className="flex flex-wrap items-center gap-x-2 text-xs">
-          <span>
-            <span className="font-medium">{translate("mail.reply.to")}</span>{" "}
-            {formatContacts(to)}
-          </span>
-          {cc.length > 0 ? (
+        <DisabledWhileSaving>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs">
             <span>
-              <span className="font-medium">{translate("mail.reply.cc")}</span>{" "}
-              {formatContacts(cc)}
+              <span className="font-medium">{translate("mail.reply.to")}</span>{" "}
+              {formatContacts(to)}
             </span>
-          ) : null}
-          {hasOtherRecipients ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className={cn("ml-auto h-auto p-0 text-xs", touchTarget)}
-              onClick={switchMode}
-            >
-              {translate(
-                replyAll ? "mail.reply.sender_only" : "mail.action.reply_all",
-              )}
-            </Button>
-          ) : null}
-        </div>
-        <MessageInput
-          source="message"
-          id={replyInputId}
-          label={false}
-          helperText={false}
-          multiline
-          // The textarea grows with its content, rows has no effect
-          inputClassName="min-h-24"
-          placeholder={
-            replyAll
-              ? translate("mail.reply.placeholder_all")
-              : translate("mail.reply.placeholder", { name: thread.name })
-          }
-          validate={requireText}
-        />
-        <div className="flex items-center gap-4">
-          <BooleanInput
-            source="mute"
-            label="mail.reply.mute"
+            {cc.length > 0 ? (
+              <span>
+                <span className="font-medium">
+                  {translate("mail.reply.cc")}
+                </span>{" "}
+                {formatContacts(cc)}
+              </span>
+            ) : null}
+            {hasOtherRecipients ? (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className={cn("ml-auto h-auto p-0 text-xs", touchTarget)}
+                onClick={switchMode}
+              >
+                {translate(
+                  replyAll ? "mail.reply.sender_only" : "mail.action.reply_all",
+                )}
+              </Button>
+            ) : null}
+          </div>
+          <TextInput
+            source="message"
+            id={replyInputId}
+            label={false}
             helperText={false}
-            defaultValue={thread.muted}
+            multiline
+            // The textarea grows with its content, rows has no effect
+            inputClassName="min-h-24"
+            placeholder={
+              replyAll
+                ? translate("mail.reply.placeholder_all")
+                : translate("mail.reply.placeholder", { name: thread.name })
+            }
+            validate={requireText}
           />
-          <SyncMuteToggle muted={thread.muted} />
-          <SaveButton
-            label={replyAll ? "mail.reply.send_all" : "mail.reply.send"}
-            icon={null}
-            className="ml-auto"
-          />
-        </div>
+          <div className="flex items-center gap-4">
+            <MuteInput
+              source="mute"
+              label="mail.reply.mute"
+              helperText={false}
+              defaultValue={thread.muted}
+            />
+            <SyncMuteToggle muted={thread.muted} />
+            <SaveButton
+              label={replyAll ? "mail.reply.send_all" : "mail.reply.send"}
+              icon={null}
+              className="ml-auto"
+            />
+          </div>
+        </DisabledWhileSaving>
       </Form>
     </CreateBase>
   );
@@ -153,17 +160,24 @@ const SyncMuteToggle = ({ muted }: { muted: boolean }) => {
 };
 
 /** A reply made of spaces only is empty */
-const requireText = Object.assign(
-  (value?: string) => (value?.trim() ? undefined : "ra.validation.required"),
-  // Shows the required mark on the label
-  { isRequired: true },
-);
+const requireText = (value?: string) =>
+  value?.trim() ? undefined : "ra.validation.required";
 
 /**
- * Read-only while the reply is sent: the form is cleared once it is, which
- * would wipe the text typed meanwhile.
+ * Disables the fields while the reply is sent: the form is cleared once it
+ * is, which would wipe the changes made meanwhile.
  */
-const MessageInput = (props: TextInputProps) => {
+const DisabledWhileSaving = ({ children }: { children: ReactNode }) => {
   const { saving } = useSaveContext();
-  return <TextInput {...props} readOnly={saving} />;
+  return (
+    <fieldset disabled={saving} className="contents">
+      {children}
+    </fieldset>
+  );
+};
+
+/** The switch is no native control: the disabled fieldset does not reach it */
+const MuteInput = (props: BooleanInputProps) => {
+  const { saving } = useSaveContext();
+  return <BooleanInput {...props} readOnly={saving} />;
 };
