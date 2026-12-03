@@ -122,7 +122,7 @@ export const ThreadBulkActions = ({ selectedId }: { selectedId?: number }) => {
             <span className="min-[360px]:hidden" aria-hidden>
               {checked.length}
             </span>
-            <span className="max-[359px]:sr-only">
+            <span className="max-[360px]:sr-only">
               {translate("mail.list.selected", {
                 smart_count: checked.length,
               })}

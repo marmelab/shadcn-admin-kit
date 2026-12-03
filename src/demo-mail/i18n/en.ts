@@ -3,10 +3,6 @@ import englishMessages from "ra-language-english";
 
 const customEnglishMessages: TranslationMessages = {
   ...englishMessages,
-  ra: {
-    ...englishMessages.ra,
-    action: { ...englishMessages.ra.action, clear_search: "Clear search" },
-  },
   resources: {
     threads: { name: "Conversation |||| Conversations" },
     messages: { name: "Message |||| Messages" },

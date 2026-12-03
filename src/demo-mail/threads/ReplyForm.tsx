@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { account } from "../account";
 import type { Thread } from "../types";
 import { canReplyAll } from "./canReplyAll";
-import { formatContacts } from "./formatContacts";
+import { formatContacts, getToContacts } from "./formatContacts";
 import { focusReplyInput, replyInputId } from "./useThreadActions";
 import { touchTarget } from "./touchTarget";
 
@@ -45,7 +45,7 @@ export const ReplyForm = ({
   const hasOtherRecipients = canReplyAll(thread);
   const replyAll = hasOtherRecipients && mode === "replyAll";
   const correspondent = { name: thread.name, email: thread.email };
-  const to = replyAll ? [correspondent, ...thread.to] : [correspondent];
+  const to = replyAll ? getToContacts(thread) : [correspondent];
   const cc = replyAll ? thread.cc : [];
 
   const switchMode = () => {
