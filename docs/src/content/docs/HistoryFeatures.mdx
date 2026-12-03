@@ -177,7 +177,7 @@ When they submit the form, users see a dialog inviting them to enter a revision 
 
 Next, let users see the history of a record, and revert to a previous version. To do so, add a [`<RevisionsButton>`](#revisionsbutton) to the actions of the edition view:
 
-```tsx {3,9}
+```tsx {3,10}
 // in src/products/ProductEdit.tsx
 import { Edit } from '@/components/admin/edit';
 import { RevisionsButton } from '@/components/admin/revisions-button';
@@ -235,7 +235,7 @@ export const PostEdit = () => (
 `<SimpleFormWithRevision>` also accepts [the same props as `<SimpleForm>`](./SimpleForm.md#props).
 
 :::tip
-If you pass a custom `toolbar`, use `<DeleteWithRevisionsButton>` instead of `<DeleteButton>` so that deleting a record also deletes its revisions.
+If you pass a custom `toolbar`, use `<DeleteWithRevisionsButton>` (exported by `@/components/admin/form-with-revision`) instead of `<DeleteButton>` so that deleting a record also deletes its revisions.
 :::
 
 ## `<RevisionsButton>`
@@ -529,11 +529,14 @@ export const DeleteWithRevisionsButton = (props: DeleteButtonProps) => {
     <DeleteButton
       {...props}
       mutationOptions={{
-        onSettled: (_data, error) => {
-          if (error || record?.id == null) return;
-          deleteRevisions(resource, { recordId: record.id });
-        },
         ...props.mutationOptions,
+        onSettled: (...args) => {
+          const [, error] = args;
+          if (!error && record?.id != null) {
+            deleteRevisions(resource, { recordId: record.id });
+          }
+          return props.mutationOptions?.onSettled?.(...args);
+        },
       }}
     />
   );
@@ -598,7 +601,7 @@ export const CreateRevisionOnSave = (props: CreateRevisionOnSaveProps) => {
   const notify = useNotify();
 
   const resolve = useRef<(data: RevisionFormData) => void>(undefined);
-  const reject = useRef<(reason: unknown) => void>(undefined);
+  const reject = useRef<() => void>(undefined);
 
   const [message, setMessage] = useState("");
   const [description, setDescription] = useState("");
@@ -635,7 +638,7 @@ export const CreateRevisionOnSave = (props: CreateRevisionOnSaveProps) => {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!message) {
+    if (!message.trim()) {
       notify("ra-history.on_save.missing_revision_message", { type: "error" });
       return;
     }
@@ -648,7 +651,7 @@ export const CreateRevisionOnSave = (props: CreateRevisionOnSaveProps) => {
   const handleClose = () => {
     setOpen(false);
     // the form submission has already started, rejecting stops it
-    reject.current?.({ body: {} });
+    reject.current?.();
   };
 
   // Wrap the original save function to ask for the revision data before saving
@@ -681,7 +684,7 @@ export const CreateRevisionOnSave = (props: CreateRevisionOnSaveProps) => {
       <SaveContextProvider value={saveContext}>{children}</SaveContextProvider>
       {!skipUserDetails && (
         <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
-          <DialogContent aria-describedby={undefined}>
+          <DialogContent>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <DialogHeader>
                 <DialogTitle>
@@ -1225,7 +1228,7 @@ export interface RevisionListProps {
 ```
 
 ```tsx title="@/components/admin/revision-details.tsx"
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 import {
   type Identifier,
   LinkBase,
@@ -1276,11 +1279,6 @@ export const RevisionDetails = (props: RevisionDetailsProps) => {
     recordId: revision?.recordId,
   });
   const revisions: RecordRevision[] | undefined = data;
-
-  useEffect(() => {
-    if (!revision) return;
-    setReferenceRevisionId(revision.id);
-  }, [revision]);
 
   if (!revision || !revisions) return null;
 
@@ -1447,16 +1445,15 @@ export const RevisionDetailsInDialog = (
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent
-        aria-describedby={undefined}
-        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
-      >
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {translate("ra-history.revision_details.title")}
           </DialogTitle>
         </DialogHeader>
         <RevisionDetails
+          // remount to reset the compared revision when the revision changes
+          key={revision.id}
           revision={revision}
           renderName={renderName}
           onRevert={handleClose}
