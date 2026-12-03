@@ -3,15 +3,15 @@ import { useFormContext } from "react-hook-form";
 import {
   CreateBase,
   Form,
-  required,
   useNotify,
   useRecordContext,
   useRefresh,
+  useSaveContext,
   useTranslate,
 } from "ra-core";
 import { BooleanInput } from "@/components/admin/boolean-input";
 import { SaveButton } from "@/components/admin/form";
-import { TextInput } from "@/components/admin/text-input";
+import { TextInput, type TextInputProps } from "@/components/admin/text-input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { account } from "../account";
@@ -106,7 +106,7 @@ export const ReplyForm = ({
             </Button>
           ) : null}
         </div>
-        <TextInput
+        <MessageInput
           source="message"
           id={replyInputId}
           label={false}
@@ -119,7 +119,7 @@ export const ReplyForm = ({
               ? translate("mail.reply.placeholder_all")
               : translate("mail.reply.placeholder", { name: thread.name })
           }
-          validate={required()}
+          validate={requireText}
         />
         <div className="flex items-center gap-4">
           <BooleanInput
@@ -150,4 +150,20 @@ const SyncMuteToggle = ({ muted }: { muted: boolean }) => {
     setValue("mute", muted);
   }, [muted, setValue]);
   return null;
+};
+
+/** A reply made of spaces only is empty */
+const requireText = Object.assign(
+  (value?: string) => (value?.trim() ? undefined : "ra.validation.required"),
+  // Shows the required mark on the label
+  { isRequired: true },
+);
+
+/**
+ * Read-only while the reply is sent: the form is cleared once it is, which
+ * would wipe the text typed meanwhile.
+ */
+const MessageInput = (props: TextInputProps) => {
+  const { saving } = useSaveContext();
+  return <TextInput {...props} readOnly={saving} />;
 };
