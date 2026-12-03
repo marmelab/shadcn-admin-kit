@@ -183,6 +183,7 @@ export default defineConfig({
           items: [
             enterpriseEntry("RealtimeFeatures", "Real-time"),
             enterpriseEntry("SoftDeleteFeatures", "Soft Delete"),
+            enterpriseEntry("HistoryFeatures", "History"),
             "mcp",
           ],
         },
