@@ -1,0 +1,1522 @@
+---
+title: 'History'
+---
+
+import historyVideo from './images/history.mp4';
+import revisionsButtonVideo from './images/revisions-button.mp4';
+import revisionListVideo from './images/revision-list-with-details-in-dialog.mp4';
+
+With `@react-admin/ra-core-ee`, you can track the changes made in your admin. See the history of revisions, compare differences between any two versions, and revert to a previous state if needed.
+
+<video controls autoplay playsinline muted loop class="w-full aspect-1100/700">
+    <source src={historyVideo} type="video/mp4" />
+    Your browser does not support the video tag.
+</video>
+
+Use it to:
+
+- Save a revision of a record each time users submit a form, with a message and a description
+- Browse the history of a record, with the author and date of each change
+- Compare any two revisions field by field
+- Revert a record to a previous revision
+
+## Installation
+
+The history features require a valid [Enterprise Edition](https://marmelab.com/ra-enterprise/) subscription. Once subscribed, follow the [instructions to get access to the private npm repository](https://react-admin-ee.marmelab.com/setup).
+
+You can then install the npm package providing the history features, together with the `diff` package used to highlight the changes, using your favorite package manager:
+
+```bash
+npm install --save @react-admin/ra-core-ee diff
+# or
+yarn add @react-admin/ra-core-ee diff
+```
+
+The history components documented on this page (`<SimpleFormWithRevision>`, `<RevisionsButton>`, etc.) are an example implementation built with shadcn/ui on top of `ra-core-ee`. You can find their code in the [Example Implementation](#example-implementation) section.
+
+## I18N
+
+The history components use specific translation messages (for the save dialog, the revision details, etc.). `@react-admin/ra-core-ee` provides English and French translations for these messages. Use `getEnglishTranslations` and `getFrenchTranslations` to add them to your `i18nProvider`:
+
+```tsx
+// in src/i18nProvider.ts
+import { mergeTranslations } from 'ra-core';
+import polyglotI18nProvider from 'ra-i18n-polyglot';
+import englishMessages from 'ra-language-english';
+import { getEnglishTranslations } from '@react-admin/ra-core-ee';
+
+export const i18nProvider = polyglotI18nProvider(
+    () => mergeTranslations(englishMessages, getEnglishTranslations('ra-history')),
+    'en',
+);
+```
+
+Then pass this `i18nProvider` to the [`<Admin>`](./Admin.md) component. To customize the messages, read the [headless documentation](https://marmelab.com/ra-core/historyfeatures/#i18n).
+
+## Data Provider Requirements
+
+The history components rely on the `dataProvider` to read, create and delete revisions. You must add 3 new methods to your data provider: `getRevisions`, `addRevision` and `deleteRevisions`.
+
+```tsx
+const dataProviderWithRevisions = {
+    ...dataProvider,
+    getRevisions: async (resource, params) => {
+        const { recordId } = params;
+        // ...
+        return { data: revisions };
+    },
+    addRevision: async (resource, params) => {
+        const { recordId, data, authorId, message, description } = params;
+        // ...
+        return { data: revision };
+    },
+    deleteRevisions: async (resource, params) => {
+        const { recordId } = params;
+        // ...
+        return { data: deletedRevisionIds };
+    },
+};
+```
+
+:::tip
+Revisions are immutable, so you don't need to implement an `updateRevision` method.
+:::
+
+A _revision_ is an object with the following properties:
+
+```js
+{
+    id: 123, // the revision id
+    resource: 'products', // the resource name
+    recordId: 456, // the id of the record
+    data: {
+        id: 456,
+        title: 'Lorem ipsum',
+        teaser: 'Lorem ipsum dolor sit amet',
+        body: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit',
+    }, // the data of the record
+    // metadata
+    authorId: 789, // the id of the author
+    date: '2021-10-01T00:00:00.000Z', // the date of the revision
+    message: 'Updated title, teaser, body', // the revision message
+    description: 'Added a teaser', // the revision description
+}
+```
+
+Instead of implementing these new methods yourself, you can use one of the builders provided by `ra-core-ee`:
+
+- `addRevisionMethodsBasedOnSingleResource` stores the revisions for all resources in a single `revisions` resource:
+
+```tsx
+// in src/dataProvider.ts
+import { addRevisionMethodsBasedOnSingleResource } from '@react-admin/ra-core-ee';
+import baseDataProvider from './baseDataProvider';
+
+export const dataProvider = addRevisionMethodsBasedOnSingleResource(
+    baseDataProvider,
+    { resourceName: 'revisions' }
+);
+```
+
+- `addRevisionMethodsBasedOnRelatedResource` stores the revisions of each resource in a related resource (e.g. store the revisions of `products` in `products_history`):
+
+```tsx
+// in src/dataProvider.ts
+import { addRevisionMethodsBasedOnRelatedResource } from '@react-admin/ra-core-ee';
+import baseDataProvider from './baseDataProvider';
+
+export const dataProvider = addRevisionMethodsBasedOnRelatedResource(
+    baseDataProvider,
+    { getRevisionResourceName: resource => `${resource}_history` }
+);
+```
+
+Once your provider has the three revision methods, pass it to the [`<Admin>`](./Admin.md) component and you're ready to start using the history features.
+
+```tsx
+// in src/App.tsx
+import { Admin } from '@/components/admin/admin';
+import { dataProvider } from './dataProvider';
+
+const App = () => <Admin dataProvider={dataProvider}>{/* ... */}</Admin>;
+```
+
+The history components are built on the following `ra-core-ee` hooks, which you can also use to build your own components:
+
+- [`useGetRevisions`](https://marmelab.com/ra-core/usegetrevisions/) fetches the revisions of a record
+- [`useAddRevisionAfterMutation`](https://marmelab.com/ra-core/useaddrevisionaftermutation/) adds a revision after each save
+- [`useDeleteRevisions`](https://marmelab.com/ra-core/usedeleterevisions/) deletes the revisions of a record
+- [`useApplyChangesBasedOnSearchParam`](https://marmelab.com/ra-core/useapplychangesbasedonsearchparam/) pre-fills a form with the changes of a previous revision
+- [`useGenerateChangeMessage`](https://marmelab.com/ra-core/usegeneratechangemessage/) generates a revision message from the changed fields
+
+## Usage
+
+First, update your creation and edition views to save a new revision each time users submit the form. To do so, replace `<SimpleForm>` with [`<SimpleFormWithRevision>`](#simpleformwithrevision):
+
+```tsx
+// in src/products/ProductCreate.tsx
+import { Create } from '@/components/admin/create';
+import { SelectInput } from '@/components/admin/select-input';
+import { TextInput } from '@/components/admin/text-input';
+import { SimpleFormWithRevision } from '@/components/admin/form-with-revision';
+import categories from './categories';
+
+export const ProductCreate = () => (
+    <Create>
+        <SimpleFormWithRevision>
+            <TextInput source="reference" />
+            <TextInput source="description" multiline />
+            <TextInput source="image" />
+            <SelectInput source="category" choices={categories} />
+        </SimpleFormWithRevision>
+    </Create>
+);
+```
+
+When they submit the form, users see a dialog inviting them to enter a revision message and a description. The message is mandatory, and appears in the list of revisions. The description is optional, and appears in the revision details. Once they click on the "Save" button, the form is submitted, and a new revision is created.
+
+Next, let users see the history of a record, and revert to a previous version. To do so, add a [`<RevisionsButton>`](#revisionsbutton) to the actions of the edition view:
+
+```tsx {3,10}
+// in src/products/ProductEdit.tsx
+import { Edit } from '@/components/admin/edit';
+import { RevisionsButton } from '@/components/admin/revisions-button';
+import { SelectInput } from '@/components/admin/select-input';
+import { TextInput } from '@/components/admin/text-input';
+import { SimpleFormWithRevision } from '@/components/admin/form-with-revision';
+import categories from './categories';
+
+export const ProductEdit = () => (
+    <Edit actions={<RevisionsButton allowRevert />}>
+        <SimpleFormWithRevision>
+            <TextInput source="reference" />
+            <TextInput source="description" multiline />
+            <TextInput source="image" />
+            <SelectInput source="category" choices={categories} />
+        </SimpleFormWithRevision>
+    </Edit>
+);
+```
+
+`<RevisionsButton>` opens a popover listing all the revisions of the current record. Clicking on a revision opens a dialog showing the changes between this revision and another one. Users can then revert to the selected revision by clicking on the "Revert" button: it pre-fills the form with the revision data, and users save the form to apply it.
+
+To display the list of revisions next to the form instead, use [`<RevisionListWithDetailsInDialog>`](#revisionlistwithdetailsindialog).
+
+## `<SimpleFormWithRevision>`
+
+A replacement for [`<SimpleForm>`](./SimpleForm.md) that adds a new revision after save.
+
+![SimpleFormWithRevision](./images/simple-form-with-revision.png)
+
+It saves a new revision each time users submit the form, and pre-fills the form with the changes of a previous revision when users revert to it. In addition, its Delete button deletes all the revisions of the current record.
+
+```tsx
+import { Edit } from '@/components/admin/edit';
+import { TextInput } from '@/components/admin/text-input';
+import { SimpleFormWithRevision } from '@/components/admin/form-with-revision';
+
+export const PostEdit = () => (
+    <Edit>
+        <SimpleFormWithRevision>
+            <TextInput source="title" />
+            <TextInput source="teaser" />
+            <TextInput source="body" multiline />
+        </SimpleFormWithRevision>
+    </Edit>
+);
+```
+
+`<SimpleFormWithRevision>` calls `dataProvider.addRevision()` after the form changes have been saved. It doesn't display the list of revisions: use [`<RevisionsButton>`](#revisionsbutton) or [`<RevisionListWithDetailsInDialog>`](#revisionlistwithdetailsindialog) for that.
+
+| Prop              | Required | Type      | Default | Description                                                                                                                                                                      |
+| ----------------- | -------- | --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skipUserDetails` | Optional | `boolean` | `false` | If `true`, users aren't prompted for a revision message. The revision is saved with the current user as author, and a message generated from the changed fields (e.g. "Changed title, teaser"). |
+
+`<SimpleFormWithRevision>` also accepts [the same props as `<SimpleForm>`](./SimpleForm.md#props).
+
+:::tip
+If you pass a custom `toolbar`, use `<DeleteWithRevisionsButton>` (exported by `@/components/admin/form-with-revision`) instead of `<DeleteButton>` so that deleting a record also deletes its revisions.
+:::
+
+## `<RevisionsButton>`
+
+A button that opens a popover with the list of revisions of the current record. When users select a revision, it opens a dialog showing the changes between this revision and another one. With `allowRevert`, users can revert to the selected revision.
+
+<video controls autoplay playsinline muted loop class="w-full aspect-1100/700">
+    <source src={revisionsButtonVideo} type="video/mp4" />
+    Your browser does not support the video tag.
+</video>
+
+`<RevisionsButton>` is usually used in the `actions` of an [`<Edit>`](./Edit.md) view, together with `<SimpleFormWithRevision>`:
+
+```tsx
+import { Edit } from '@/components/admin/edit';
+import { RevisionsButton } from '@/components/admin/revisions-button';
+import { SimpleFormWithRevision } from '@/components/admin/form-with-revision';
+
+export const ProductEdit = () => (
+    <Edit actions={<RevisionsButton allowRevert />}>
+        <SimpleFormWithRevision>{/* ... */}</SimpleFormWithRevision>
+    </Edit>
+);
+```
+
+It reads the current record from the `RecordContext` and the current resource from the `ResourceContext`, and calls `dataProvider.getRevisions()` to fetch the revisions of the record.
+
+| Prop          | Required | Type                            | Default                  | Description                                                                         |
+| ------------- | -------- | ------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `allowRevert` | Optional | `boolean`                       | `false`                  | If `true`, users can revert to a previous version of the record.                    |
+| `diff`        | Optional | `ReactNode`                     | `<DefaultDiffElement />` | The element showing the changes between two revisions. See [`<FieldDiff>`](#fielddiff). |
+| `onSelect`    | Optional | `(revision) => void`            |                          | A function called when users select a revision. It receives the revision.           |
+| `record`      | Optional | `RaRecord`                      | from context             | The record to show the revisions of.                                                |
+| `renderName`  | Optional | `(authorId) => ReactNode`       | the author id            | A function to render the author of a revision.                                      |
+| `resource`    | Optional | `string`                        | from context             | The resource of the record.                                                         |
+
+Revisions keep an `authorId`, but not the name of the author. Use `renderName` to display it based on your user data, for instance with a `users` resource:
+
+```tsx
+import { type Identifier, useGetOne } from 'ra-core';
+
+const UserName = ({ id }: { id: Identifier }) => {
+    const { data: user } = useGetOne('users', { id });
+    if (!user) return null;
+    return <>{user.firstName} {user.lastName}</>;
+};
+
+<RevisionsButton renderName={id => <UserName id={id} />} />
+```
+
+## `<RevisionListWithDetailsInDialog>`
+
+Renders the list of revisions of the current record. When users select a revision, it opens a dialog showing the changes between this revision and another one. With `allowRevert`, users can revert to the selected revision.
+
+<video controls autoplay playsinline muted loop class="w-full aspect-1100/700">
+    <source src={revisionListVideo} type="video/mp4" />
+    Your browser does not support the video tag.
+</video>
+
+`<RevisionListWithDetailsInDialog>` is usually displayed next to the form of an [`<Edit>`](./Edit.md) view, or in a [`<Show>`](./Show.md) view:
+
+```tsx
+import { Edit } from '@/components/admin/edit';
+import { RevisionListWithDetailsInDialog } from '@/components/admin/revision-list-with-details-in-dialog';
+import { SimpleFormWithRevision } from '@/components/admin/form-with-revision';
+
+export const ProductEdit = () => (
+    <Edit>
+        <div className="flex items-start gap-8">
+            <SimpleFormWithRevision>{/* ... */}</SimpleFormWithRevision>
+            <aside className="w-64 shrink-0">
+                <h2 className="mb-2 text-lg font-semibold">Revisions</h2>
+                <RevisionListWithDetailsInDialog allowRevert />
+            </aside>
+        </div>
+    </Edit>
+);
+```
+
+It reads the current record from the `RecordContext` and the current resource from the `ResourceContext`, and calls `dataProvider.getRevisions()` to fetch the revisions of the record.
+
+It accepts the same props as [`<RevisionsButton>`](#revisionsbutton): `allowRevert`, `diff`, `onSelect`, `record`, `renderName` and `resource`.
+
+:::note
+`allowRevert` only works in an `<Edit>` view using `<SimpleFormWithRevision>`, as the form applies the changes of the reverted revision.
+:::
+
+## `<FieldDiff>`
+
+Displays the changes of a given field between two revisions. If the values differ, it renders the new value in green, and the old value in red. Otherwise, it renders the value once.
+
+![FieldDiff](./images/field-diff.png)
+
+By default, `<RevisionsButton>` and `<RevisionListWithDetailsInDialog>` render a `<FieldDiff>` for every field of the record. To choose which fields to compare and how to display them, write a diff element with `<FieldDiff>` and [`<SmartFieldDiff>`](#smartfielddiff), and pass it as the `diff` prop:
+
+```tsx
+// in src/products/ProductDiff.tsx
+import { FieldDiff, SmartFieldDiff } from '@/components/admin/field-diff';
+import { NumberField } from '@/components/admin/number-field';
+
+export const ProductDiff = () => (
+    <div className="flex flex-col gap-2">
+        <FieldDiff source="reference" />
+        <SmartFieldDiff source="description" />
+        <div className="flex gap-8">
+            <FieldDiff inline>
+                <NumberField source="price" />
+            </FieldDiff>
+            <FieldDiff inline>
+                <NumberField source="stock" />
+            </FieldDiff>
+        </div>
+    </div>
+);
+
+// in src/products/ProductEdit.tsx
+const ProductEdit = () => (
+    <Edit actions={<RevisionsButton diff={<ProductDiff />} />}>
+        <SimpleFormWithRevision>{/* ... */}</SimpleFormWithRevision>
+    </Edit>
+);
+```
+
+A diff element reads the newer record with `useRecordContext()`, and the older one with `useReferenceRecordContext()`, so you can also write your own diff components.
+
+| Prop        | Required | Type           | Default         | Description                                                           |
+| ----------- | -------- | -------------- | --------------- | --------------------------------------------------------------------- |
+| `children`  | Optional | `ReactElement` | `<TextField>`   | The field component rendering the value, e.g. `<NumberField>`.        |
+| `className` | Optional | `string`       |                 | CSS classes, e.g. to restyle the `ins` and `del` tags of the diff.    |
+| `inline`    | Optional | `boolean`      | `false`         | If `true`, renders the new and old values on the same line.           |
+| `label`     | Optional | `string`       | humanized source | The label of the field.                                              |
+| `source`    | Optional | `string`       | child `source`  | The name of the field to compare. Required if there is no child.      |
+
+## `<SmartFieldDiff>`
+
+Displays a word-by-word diff of a given field between two revisions, highlighting the added and removed words. Non-string values are converted to strings before comparison.
+
+![SmartFieldDiff](./images/smart-field-diff.png)
+
+Use it in a diff element, like [`<FieldDiff>`](#fielddiff):
+
+```tsx
+import { SmartFieldDiff } from '@/components/admin/field-diff';
+
+export const ProductDiff = () => (
+    <div className="flex flex-col gap-2">
+        <SmartFieldDiff source="reference" />
+        <SmartFieldDiff source="description" />
+    </div>
+);
+```
+
+| Prop        | Required | Type     | Default          | Description                       |
+| ----------- | -------- | -------- | ---------------- | --------------------------------- |
+| `source`    | Required | `string` |                  | The name of the field to compare. |
+| `className` | Optional | `string` |                  | CSS classes for the value.        |
+| `label`     | Optional | `string` | humanized source | The label of the field.           |
+
+## Example Implementation
+
+Here is an example implementation of the history components, built with shadcn/ui and the `ra-core-ee` hooks.
+
+```tsx title="@/components/admin/form-with-revision.tsx"
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  type Identifier,
+  type RaRecord,
+  type SaveContextValue,
+  SaveContextProvider,
+  useGetIdentity,
+  useNotify,
+  useRecordContext,
+  useResourceContext,
+  useSaveContext,
+  useTranslate,
+} from "ra-core";
+import {
+  REVISION_FIELD,
+  useAddRevisionAfterMutation,
+  useApplyChangesBasedOnSearchParam,
+  useDeleteRevisions,
+  useGenerateChangeMessage,
+} from "@react-admin/ra-core-ee";
+import { Info } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { CancelButton } from "@/components/admin/cancel-button";
+import {
+  DeleteButton,
+  type DeleteButtonProps,
+} from "@/components/admin/delete-button";
+import { SaveButton } from "@/components/admin/form";
+import {
+  FormToolbar,
+  SimpleForm,
+  type SimpleFormProps,
+} from "@/components/admin/simple-form";
+
+/**
+ * A replacement for `<SimpleForm>` that adds a new revision after save.
+ *
+ * It also applies the changes from the selected revision when the user reverts to a previous version,
+ * and its Delete button deletes all the revisions of the current record.
+ *
+ * Set `skipUserDetails` to save without prompting users for a revision message.
+ *
+ * @example
+ * export const PostEdit = () => (
+ *   <Edit actions={<RevisionsButton allowRevert />}>
+ *     <SimpleFormWithRevision>
+ *       <TextInput source="title" />
+ *       <TextInput source="body" multiline />
+ *     </SimpleFormWithRevision>
+ *   </Edit>
+ * );
+ */
+export const SimpleFormWithRevision = ({
+  children,
+  skipUserDetails,
+  toolbar = defaultToolbar,
+  ...props
+}: SimpleFormWithRevisionProps) => (
+  <CreateRevisionOnSave
+    skipUserDetails={skipUserDetails}
+    record={props.record}
+    resource={props.resource}
+  >
+    <SimpleForm {...props} toolbar={toolbar}>
+      <ApplyChangesBasedOnSearchParam />
+      {children}
+    </SimpleForm>
+  </CreateRevisionOnSave>
+);
+
+export type SimpleFormWithRevisionProps = SimpleFormProps & {
+  skipUserDetails?: boolean;
+};
+
+/**
+ * A form toolbar whose Delete button also deletes the revisions of the record.
+ */
+export const FormWithRevisionToolbar = () => {
+  const record = useRecordContext();
+  return (
+    <FormToolbar>
+      <div className="flex flex-row justify-between gap-2">
+        {record?.id != null ? <DeleteWithRevisionsButton /> : <span />}
+        <div className="flex flex-row gap-2">
+          <CancelButton />
+          <SaveButton />
+        </div>
+      </div>
+    </FormToolbar>
+  );
+};
+
+const defaultToolbar = <FormWithRevisionToolbar />;
+
+/**
+ * A delete button which also deletes all the revisions of the current record.
+ *
+ * @example
+ * const PostShow = () => (
+ *   <Show actions={<DeleteWithRevisionsButton />}>
+ *     ...
+ *   </Show>
+ * );
+ */
+export const DeleteWithRevisionsButton = (props: DeleteButtonProps) => {
+  const resource = useResourceContext(props);
+  const record = useRecordContext();
+  const [deleteRevisions] = useDeleteRevisions();
+  return (
+    <DeleteButton
+      {...props}
+      mutationOptions={{
+        ...props.mutationOptions,
+        onSettled: (...args) => {
+          const [, error] = args;
+          if (!error && record?.id != null) {
+            deleteRevisions(resource, { recordId: record.id });
+          }
+          return props.mutationOptions?.onSettled?.(...args);
+        },
+      }}
+    />
+  );
+};
+
+/**
+ * Pre-fills the form with the changes of a previous revision, read from the `_change` search param,
+ * and tells users about it.
+ *
+ * Must be used inside a form. `<SimpleFormWithRevision>` already includes it.
+ */
+export const ApplyChangesBasedOnSearchParam = () => {
+  const hasCustomParams = useApplyChangesBasedOnSearchParam();
+  const translate = useTranslate();
+  return hasCustomParams ? (
+    <Alert>
+      <Info />
+      <AlertDescription>
+        {translate("ra-history.info.changes_applied")}
+      </AlertDescription>
+    </Alert>
+  ) : null;
+};
+
+/**
+ * Wraps the save function of the current SaveContext to add a revision after save.
+ *
+ * Unless `skipUserDetails` is set, it asks users for a revision message before saving.
+ * `<SimpleFormWithRevision>` already includes it.
+ *
+ * @example
+ * const ProductEdit = () => (
+ *   <Edit>
+ *     <CreateRevisionOnSave>
+ *       <SimpleForm>
+ *         <TextInput source="reference" />
+ *         <ApplyChangesBasedOnSearchParam />
+ *       </SimpleForm>
+ *     </CreateRevisionOnSave>
+ *   </Edit>
+ * );
+ */
+export const CreateRevisionOnSave = (props: CreateRevisionOnSaveProps) => {
+  const { children, skipUserDetails = false } = props;
+  const record = useRecordContext(props);
+  const resource = useResourceContext(props);
+  if (!resource) {
+    throw new Error(
+      "The CreateRevisionOnSave component must be used inside a ResourceContext or must be passed a resource prop.",
+    );
+  }
+
+  const originalSaveContext = useSaveContext();
+  if (!originalSaveContext.save) {
+    throw new Error(
+      "The CreateRevisionOnSave component must be used inside a SaveContext",
+    );
+  }
+
+  const { identity } = useGetIdentity();
+  const translate = useTranslate();
+  const notify = useNotify();
+
+  const resolve = useRef<(data: RevisionFormData) => void>(undefined);
+  const reject = useRef<() => void>(undefined);
+
+  const [message, setMessage] = useState("");
+  const [description, setDescription] = useState("");
+  const [authorId, setAuthorId] = useState<Identifier>("");
+  const [open, setOpen] = useState(false);
+
+  const generateChangeMessage = useGenerateChangeMessage();
+
+  const getMetadata = useCallback(
+    async (data: Partial<RaRecord>): Promise<RevisionFormData> => {
+      if (skipUserDetails) {
+        return {
+          message: generateChangeMessage({ data, resource, record }),
+          description: "",
+          authorId: identity?.id ?? "",
+        };
+      }
+      setMessage(generateChangeMessage({ data, resource, record }));
+      setAuthorId(identity?.id ?? "");
+      setOpen(true);
+      const metadata = await new Promise<RevisionFormData>((res, rej) => {
+        // settled by handleSubmit or handleClose
+        resolve.current = res;
+        reject.current = rej;
+      });
+      setOpen(false);
+      return metadata;
+    },
+    [skipUserDetails, identity?.id, record, resource, generateChangeMessage],
+  );
+
+  // Add a new revision after save
+  useAddRevisionAfterMutation();
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!message.trim()) {
+      notify("ra-history.on_save.missing_revision_message", { type: "error" });
+      return;
+    }
+    resolve.current?.({ message, description, authorId });
+    setMessage("");
+    setDescription("");
+    setAuthorId("");
+  };
+
+  const handleClose = () => {
+    setOpen(false);
+    // the form submission has already started, rejecting stops it
+    reject.current?.();
+  };
+
+  // Wrap the original save function to ask for the revision data before saving
+  const saveContext = useMemo<SaveContextValue>(
+    () => ({
+      ...originalSaveContext,
+      save: async (data, callbacks) => {
+        let metadata: RevisionFormData;
+        try {
+          metadata = await getMetadata(data);
+        } catch {
+          // the user cancelled the save operation
+          return;
+        }
+        return originalSaveContext.save!(
+          {
+            ...data,
+            // Removed by the mutation middleware of useAddRevisionAfterMutation
+            [REVISION_FIELD]: metadata,
+          },
+          callbacks,
+        );
+      },
+    }),
+    [getMetadata, originalSaveContext],
+  );
+
+  return (
+    <>
+      <SaveContextProvider value={saveContext}>{children}</SaveContextProvider>
+      {!skipUserDetails && (
+        <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
+          <DialogContent>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle>
+                  {translate("ra-history.on_save.title")}
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="revision-message">
+                  {translate("ra-history.on_save.message")}
+                </Label>
+                <Input
+                  id="revision-message"
+                  name="message"
+                  required
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="revision-description">
+                  {translate("ra-history.on_save.description")}
+                </Label>
+                <Textarea
+                  id="revision-description"
+                  name="description"
+                  rows={3}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="revision-author">
+                  {translate("ra-history.on_save.author")}
+                </Label>
+                <Input
+                  id="revision-author"
+                  name="authorName"
+                  defaultValue={identity?.fullName ?? ""}
+                  disabled
+                />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={handleClose}>
+                  {translate("ra.action.cancel")}
+                </Button>
+                <Button type="submit">{translate("ra.action.save")}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+};
+
+export interface CreateRevisionOnSaveProps {
+  children: ReactNode;
+  /**
+   * When true, the revision message is generated from the changed fields, without asking users.
+   */
+  skipUserDetails?: boolean;
+  record?: Partial<RaRecord>;
+  resource?: string;
+}
+
+interface RevisionFormData {
+  message: string;
+  description?: string;
+  authorId?: Identifier;
+}
+```
+
+```tsx title="@/components/admin/revisions-button.tsx"
+import { type ReactNode, useRef, useState } from "react";
+import {
+  type Identifier,
+  type RaRecord,
+  useRecordContext,
+  useResourceContext,
+  useTranslate,
+} from "ra-core";
+import { type RecordRevision, useGetRevisions } from "@react-admin/ra-core-ee";
+import { History } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { RevisionList } from "@/components/admin/revision-list";
+import { RevisionDetailsInDialog } from "@/components/admin/revision-details-in-dialog";
+
+/**
+ * A button that opens a popover with the list of revisions of the current record.
+ *
+ * When users select a revision, it opens a dialog showing the changes between the selected revision and the others.
+ * With `allowRevert`, users can revert the record to the selected revision.
+ *
+ * Usually used in the `actions` of an `<Edit>`, together with `<SimpleFormWithRevision>`.
+ *
+ * @example
+ * export const PostEdit = () => (
+ *   <Edit actions={<RevisionsButton allowRevert />}>
+ *     <SimpleFormWithRevision>
+ *       <TextInput source="title" />
+ *     </SimpleFormWithRevision>
+ *   </Edit>
+ * );
+ */
+export const RevisionsButton = (props: RevisionsButtonProps) => {
+  const { allowRevert, renderName, diff, onSelect } = props;
+  const translate = useTranslate();
+  const record = useRecordContext(props);
+  const resource = useResourceContext(props);
+  if (!resource) {
+    throw new Error(
+      "The RevisionsButton component must be used inside a ResourceContext or must be passed a resource prop.",
+    );
+  }
+
+  const { data: revisions } = useGetRevisions(
+    resource,
+    { recordId: record?.id ?? 0 },
+    { enabled: !!record },
+  );
+
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [revision, setRevision] = useState<RecordRevision>();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const handleRevisionClick = (revision: RecordRevision) => {
+    // the dialog gives the focus back to the element focused when it opened
+    triggerRef.current?.focus();
+    setRevision(revision);
+    onSelect?.(revision);
+    setPopoverOpen(false);
+    setDialogOpen(true);
+  };
+
+  return (
+    <>
+      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+        <PopoverTrigger
+          ref={triggerRef}
+          render={<Button variant="outline" disabled={!revisions?.length} />}
+        >
+          <History />
+          {translate("ra-history.revisions.name_with_count", {
+            smart_count: revisions?.length || 0,
+          })}
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="w-72"
+          // the details dialog takes the focus
+          finalFocus={false}
+        >
+          <RevisionList
+            renderName={renderName}
+            onRevisionClick={handleRevisionClick}
+            resource={props.resource}
+            record={props.record}
+          />
+        </PopoverContent>
+      </Popover>
+      {revision && (
+        <RevisionDetailsInDialog
+          open={dialogOpen}
+          handleClose={() => setDialogOpen(false)}
+          revision={revision}
+          renderName={renderName}
+          diff={diff}
+          allowRevert={allowRevert}
+        />
+      )}
+    </>
+  );
+};
+
+export interface RevisionsButtonProps {
+  allowRevert?: boolean;
+  diff?: ReactNode;
+  record?: RaRecord;
+  renderName?: (id: Identifier) => ReactNode;
+  resource?: string;
+  onSelect?: (revision: RecordRevision) => void;
+}
+```
+
+```tsx title="@/components/admin/revision-list-with-details-in-dialog.tsx"
+import { type ReactNode, useState } from "react";
+import type { Identifier, RaRecord } from "ra-core";
+import type { RecordRevision } from "@react-admin/ra-core-ee";
+import { RevisionList } from "@/components/admin/revision-list";
+import { RevisionDetailsInDialog } from "@/components/admin/revision-details-in-dialog";
+
+/**
+ * The list of revisions of the current record. Clicking a revision opens its details in a dialog.
+ *
+ * Usually used as a sidebar next to the form of an `<Edit>`, or in a `<Show>`. `allowRevert` only works in an `<Edit>` view
+ * using `<SimpleFormWithRevision>`, as the form applies the reverted changes.
+ *
+ * @example
+ * const ProductEdit = () => (
+ *   <Edit>
+ *     <div className="flex items-start gap-8">
+ *       <SimpleFormWithRevision>
+ *         <TextInput source="reference" />
+ *       </SimpleFormWithRevision>
+ *       <aside className="w-64 shrink-0">
+ *         <RevisionListWithDetailsInDialog allowRevert />
+ *       </aside>
+ *     </div>
+ *   </Edit>
+ * );
+ */
+export const RevisionListWithDetailsInDialog = (
+  props: RevisionListWithDetailsInDialogProps,
+) => {
+  const { allowRevert, diff, onSelect, record, renderName, resource } = props;
+  const [open, setOpen] = useState(false);
+  const [revision, setRevision] = useState<RecordRevision>();
+
+  const handleOpen = (revision: RecordRevision) => {
+    setRevision(revision);
+    onSelect?.(revision);
+    setOpen(true);
+  };
+
+  return (
+    <>
+      <RevisionList
+        onRevisionClick={handleOpen}
+        record={record}
+        renderName={renderName}
+        resource={resource}
+      />
+      {revision && (
+        <RevisionDetailsInDialog
+          open={open}
+          handleClose={() => setOpen(false)}
+          revision={revision}
+          renderName={renderName}
+          diff={diff}
+          allowRevert={allowRevert}
+        />
+      )}
+    </>
+  );
+};
+
+export interface RevisionListWithDetailsInDialogProps {
+  allowRevert?: boolean;
+  diff?: ReactNode;
+  record?: RaRecord;
+  renderName?: (id: Identifier) => ReactNode;
+  resource?: string;
+  onSelect?: (revision: RecordRevision) => void;
+}
+```
+
+```tsx title="@/components/admin/field-diff.tsx"
+import type { ReactElement } from "react";
+import { RecordContextProvider, useRecordContext } from "ra-core";
+import { diffWords } from "diff";
+import get from "lodash/get";
+import { cn } from "@/lib/utils";
+import { RecordField } from "@/components/admin/record-field";
+import { TextField } from "@/components/admin/text-field";
+import { useReferenceRecordContext } from "@/components/admin/reference-record-context";
+
+const insDelClassName =
+  "[&_ins]:no-underline [&_ins]:bg-green-100 [&_ins]:text-green-900 dark:[&_ins]:bg-green-950 dark:[&_ins]:text-green-300 [&_del]:no-underline [&_del]:bg-red-100 [&_del]:text-red-900 dark:[&_del]:bg-red-950 dark:[&_del]:text-red-300";
+
+/**
+ * Renders a word-by-word diff between two strings.
+ *
+ * @example
+ * <Diff from="Hello world!" to="Hello brave new world" />
+ * // <span><span>Hello </span><ins>brave new </ins><span>world</span><del>!</del></span>
+ */
+export const Diff = ({ from = "", to = "", className }: DiffProps) => (
+  <span className={cn("text-sm", insDelClassName, className)}>
+    {diffWords(from, to).map((part, key) =>
+      part.added ? (
+        <ins key={key}>{part.value}</ins>
+      ) : part.removed ? (
+        <del key={key}>{part.value}</del>
+      ) : (
+        <span key={key}>{part.value}</span>
+      ),
+    )}
+  </span>
+);
+
+export interface DiffProps {
+  from: string | undefined;
+  to: string | undefined;
+  className?: string;
+}
+
+/**
+ * Displays the diff of a given field between the current record and the reference record.
+ *
+ * Shows the new value in green and the old one in red. With no child, renders the values with a `<TextField>`.
+ * To be used inside the `diff` element of `<RevisionsButton>` or `<RevisionDetails>`.
+ *
+ * @example
+ * const ProductDiff = () => (
+ *   <div className="flex flex-col gap-2">
+ *     <FieldDiff source="reference" />
+ *     <FieldDiff inline>
+ *       <NumberField source="stock" />
+ *     </FieldDiff>
+ *   </div>
+ * );
+ */
+export const FieldDiff = ({
+  source,
+  children,
+  label,
+  inline,
+  className,
+}: FieldDiffProps) => {
+  const record = useRecordContext();
+  const referenceRecord = useReferenceRecordContext();
+  const finalChild =
+    children || (source ? <TextField source={source} /> : undefined);
+  const finalSource = source || children?.props.source;
+
+  if (!finalChild || !finalSource) {
+    throw new Error(
+      "Missing source prop when using <FieldDiff>. Pass the field name as the source prop, or render a Field component as child.",
+    );
+  }
+
+  const hasDifference =
+    get(record, finalSource) !== get(referenceRecord, finalSource);
+
+  return (
+    <RecordField
+      source={finalSource}
+      label={label}
+      className={cn(insDelClassName, className)}
+    >
+      {hasDifference ? (
+        <span className={cn("flex", inline ? "flex-row gap-1" : "flex-col")}>
+          <ins>{finalChild}</ins>
+          <RecordContextProvider value={referenceRecord}>
+            <del>{finalChild}</del>
+          </RecordContextProvider>
+        </span>
+      ) : (
+        finalChild
+      )}
+    </RecordField>
+  );
+};
+
+export interface FieldDiffProps {
+  source?: string;
+  children?: ReactElement<{ source?: string }>;
+  inline?: boolean;
+  label?: string;
+  className?: string;
+}
+
+/**
+ * Displays a word-by-word diff of a text field between the current record and the reference record.
+ *
+ * To be used inside the `diff` element of `<RevisionsButton>` or `<RevisionDetails>`.
+ *
+ * @example
+ * const ProductDiff = () => (
+ *   <div className="flex flex-col gap-2">
+ *     <SmartFieldDiff source="reference" />
+ *     <SmartFieldDiff source="description" />
+ *   </div>
+ * );
+ */
+export const SmartFieldDiff = ({
+  source,
+  label,
+  className,
+}: SmartFieldDiffProps) => {
+  const record = useRecordContext();
+  const referenceRecord = useReferenceRecordContext();
+  const from = String(get(referenceRecord, source));
+  const to = String(get(record, source));
+
+  return (
+    <RecordField source={source} label={label}>
+      {from !== to ? (
+        <Diff from={from} to={to} className={className} />
+      ) : (
+        <TextField source={source} className={className} />
+      )}
+    </RecordField>
+  );
+};
+
+export interface SmartFieldDiffProps {
+  source: string;
+  label?: string;
+  className?: string;
+}
+
+/**
+ * Renders a `<FieldDiff>` for every field of the record.
+ *
+ * The default `diff` element of `<RevisionsButton>` and `<RevisionDetails>`.
+ */
+export const DefaultDiffElement = () => {
+  const record = useRecordContext();
+  if (!record) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      {Object.keys(record).map((field) => (
+        <FieldDiff key={field} source={field} />
+      ))}
+    </div>
+  );
+};
+```
+
+```tsx title="@/components/admin/revision-list.tsx"
+import { type ReactNode, useState } from "react";
+import {
+  type Identifier,
+  type RaRecord,
+  useLocaleState,
+  useRecordContext,
+  useResourceContext,
+} from "ra-core";
+import { type RecordRevision, useGetRevisions } from "@react-admin/ra-core-ee";
+import { cn } from "@/lib/utils";
+import { RevisionNumber } from "@/components/admin/revision-number";
+
+const defaultRenderName = (id: Identifier): ReactNode => id;
+
+const relativeTimeUnits: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["week", 7 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+  ["second", 1],
+];
+
+/**
+ * Formats a date relative to now in the given locale, e.g. "3 days ago" or "il y a 3 jours".
+ */
+const formatRelativeDate = (date: Date, locale: string) => {
+  const seconds = (date.getTime() - Date.now()) / 1000;
+  const [unit, unitSeconds] =
+    relativeTimeUnits.find(([, size]) => Math.abs(seconds) >= size) ??
+    relativeTimeUnits[relativeTimeUnits.length - 1];
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+    Math.round(seconds / unitSeconds),
+    unit,
+  );
+};
+
+/**
+ * The list of revisions of the current record, most recent first.
+ *
+ * @example
+ * <RevisionList onRevisionClick={revision => console.log(revision)} />
+ */
+export const RevisionList = (props: RevisionListProps) => {
+  const {
+    renderName = defaultRenderName,
+    onRevisionClick,
+    keepSelection = false,
+    className,
+  } = props;
+  const record = useRecordContext(props);
+  const resource = useResourceContext(props);
+  const [locale] = useLocaleState();
+  if (!resource) {
+    throw new Error(
+      "The RevisionList component must be used inside a ResourceContext or must be passed a resource prop.",
+    );
+  }
+
+  const { data, isPending } = useGetRevisions(
+    resource,
+    { recordId: record?.id ?? 0 },
+    { enabled: !!record },
+  );
+  const revisions: RecordRevision[] | undefined = data;
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  if (isPending || !revisions) return null;
+
+  return (
+    <ol className={cn("flex flex-col gap-1", className)}>
+      {revisions.map((revision, index) => (
+        <li key={revision.id}>
+          <button
+            type="button"
+            className="group flex w-full cursor-pointer items-start gap-2 rounded-md p-1 text-left hover:bg-accent"
+            onClick={() => {
+              if (keepSelection) setActiveIndex(index);
+              onRevisionClick?.(revision);
+            }}
+          >
+            <RevisionNumber active={index === activeIndex}>
+              {revisions.length - index}
+            </RevisionNumber>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-muted-foreground group-hover:text-foreground">
+                {revision.message}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                <span title={new Date(revision.date).toLocaleString()}>
+                  {formatRelativeDate(new Date(revision.date), locale)}
+                </span>
+                {revision.authorId != null && (
+                  <> - {renderName(revision.authorId)}</>
+                )}
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+export interface RevisionListProps {
+  renderName?: (id: Identifier) => ReactNode;
+  onRevisionClick?: (revision: RecordRevision) => void;
+  keepSelection?: boolean;
+  record?: RaRecord;
+  resource?: string;
+  className?: string;
+}
+```
+
+```tsx title="@/components/admin/revision-details.tsx"
+import { type MouseEvent, type ReactNode, useState } from "react";
+import {
+  type Identifier,
+  LinkBase,
+  RecordContextProvider,
+  useLocation,
+  useTranslate,
+} from "ra-core";
+import {
+  type RecordRevision,
+  detectChangedFields,
+  useGetRevisions,
+} from "@react-admin/ra-core-ee";
+import pick from "lodash/pick";
+import { ChevronDown, History } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DefaultDiffElement } from "@/components/admin/field-diff";
+import { ReferenceRecordContextProvider } from "@/components/admin/reference-record-context";
+import { RevisionNumber } from "@/components/admin/revision-number";
+
+const defaultRenderName = (id: Identifier): ReactNode => id;
+
+/**
+ * Compare a given revision with the other revisions of the same record.
+ *
+ * Renders the `diff` element with the newer record in the RecordContext and the older one in the ReferenceRecordContext.
+ */
+export const RevisionDetails = (props: RevisionDetailsProps) => {
+  const {
+    revision,
+    allowRevert = false,
+    renderName = defaultRenderName,
+    onRevert,
+    diff = defaultDiffElement,
+  } = props;
+  const translate = useTranslate();
+  const location = useLocation();
+  const [referenceRevisionId, setReferenceRevisionId] = useState<
+    Identifier | undefined
+  >(revision?.id);
+  const { data } = useGetRevisions(revision?.resource, {
+    recordId: revision?.recordId,
+  });
+  const revisions: RecordRevision[] | undefined = data;
+
+  if (!revision || !revisions) return null;
+
+  const lastRevision = revisions[0];
+  const referenceRevisionIndex = revisions.findIndex(
+    (r) => r.id === referenceRevisionId,
+  );
+  const referenceRevisionData = revisions[referenceRevisionIndex]?.data;
+  const revisionIndex = revisions.findIndex((r) => r.id === revision.id);
+
+  const record =
+    revisionIndex > referenceRevisionIndex
+      ? referenceRevisionData
+      : revision.data;
+  const referenceRecord =
+    revisionIndex > referenceRevisionIndex
+      ? revision.data
+      : referenceRevisionData;
+
+  return (
+    <RecordContextProvider value={revision.data}>
+      <div className="flex flex-col">
+        <div className="flex items-start gap-2">
+          <RevisionNumber>{revisions.length - revisionIndex}</RevisionNumber>
+          <div className="flex-1">
+            <div className="font-medium">{revision.message}</div>
+            <div className="text-xs text-muted-foreground">
+              {new Date(revision.date).toLocaleString()}
+              {revision.authorId != null && (
+                <> - {renderName(revision.authorId)}</>
+              )}
+            </div>
+            {revision.description && (
+              <p className="mt-1 whitespace-pre-wrap text-sm">
+                {revision.description}
+              </p>
+            )}
+          </div>
+          {revision.id !== lastRevision.id && allowRevert && (
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={
+                <LinkBase
+                  to={{
+                    ...location,
+                    search: new URLSearchParams({
+                      _change: JSON.stringify(
+                        pick(
+                          revision.data,
+                          detectChangedFields(revision.data, lastRevision.data),
+                        ),
+                      ),
+                    }).toString(),
+                  }}
+                  onClick={onRevert}
+                />
+              }
+            >
+              <History />
+              {translate("ra-history.revision_details.revert", {
+                number: revisions.length - revisionIndex,
+              })}
+            </Button>
+          )}
+        </div>
+        {revisions.length > 1 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="my-2 -ml-2 self-start"
+                />
+              }
+            >
+              {revisionIndex !== referenceRevisionIndex
+                ? translate("ra-history.revision_details.compare", {
+                    revision1: revisions.length - revisionIndex,
+                    revision2: revisions.length - referenceRevisionIndex,
+                  })
+                : translate("ra-history.revision_details.compare_with")}
+              <ChevronDown />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuRadioGroup
+                value={String(referenceRevisionId)}
+                onValueChange={(value) =>
+                  setReferenceRevisionId(
+                    revisions.find((r) => String(r.id) === value)?.id,
+                  )
+                }
+              >
+                {revisions.map((rev, index) => (
+                  <DropdownMenuRadioItem
+                    key={rev.id}
+                    value={String(rev.id)}
+                    closeOnClick
+                  >
+                    {translate(
+                      rev.id === revision.id
+                        ? "ra-history.revision_details.revision_selected"
+                        : "ra-history.revision_details.revision",
+                      { number: revisions.length - index },
+                    )}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <RecordContextProvider value={record}>
+          <ReferenceRecordContextProvider value={referenceRecord}>
+            {diff}
+          </ReferenceRecordContextProvider>
+        </RecordContextProvider>
+      </div>
+    </RecordContextProvider>
+  );
+};
+
+export interface RevisionDetailsProps {
+  /**
+   * The revision to compare. The component fetches the other revisions of the same resource and record.
+   */
+  revision: RecordRevision;
+  /**
+   * A function to render the author of the revision. Defaults to the author id.
+   */
+  renderName?: (id: Identifier) => ReactNode;
+  /**
+   * A function to call when the user clicks on the revert button.
+   */
+  onRevert?: (event: MouseEvent<HTMLAnchorElement>) => void;
+  diff?: ReactNode;
+  allowRevert?: boolean;
+}
+
+const defaultDiffElement = <DefaultDiffElement />;
+```
+
+```tsx title="@/components/admin/revision-details-in-dialog.tsx"
+import type { ReactNode } from "react";
+import { type Identifier, useTranslate } from "ra-core";
+import type { RecordRevision } from "@react-admin/ra-core-ee";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { RevisionDetails } from "@/components/admin/revision-details";
+
+/**
+ * `<RevisionDetails>` in a dialog.
+ */
+export const RevisionDetailsInDialog = (
+  props: RevisionDetailsInDialogProps,
+) => {
+  const { allowRevert, renderName, diff, open, handleClose, revision } = props;
+  const translate = useTranslate();
+
+  return (
+    <Dialog open={open} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>
+            {translate("ra-history.revision_details.title")}
+          </DialogTitle>
+        </DialogHeader>
+        <RevisionDetails
+          // remount to reset the compared revision when the revision changes
+          key={revision.id}
+          revision={revision}
+          renderName={renderName}
+          onRevert={handleClose}
+          diff={diff}
+          allowRevert={allowRevert}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export interface RevisionDetailsInDialogProps {
+  allowRevert?: boolean;
+  diff?: ReactNode;
+  renderName?: (id: Identifier) => ReactNode;
+  open: boolean;
+  revision: RecordRevision;
+  handleClose: () => void;
+}
+```
+
+```tsx title="@/components/admin/revision-number.tsx"
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/**
+ * The number of a revision in a circle, highlighted when active.
+ */
+export const RevisionNumber = ({
+  active = true,
+  children,
+}: {
+  active?: boolean;
+  children: ReactNode;
+}) => (
+  <span
+    className={cn(
+      "flex size-6 shrink-0 items-center justify-center rounded-full text-xs",
+      active
+        ? "bg-primary text-primary-foreground"
+        : "bg-muted text-muted-foreground",
+    )}
+  >
+    {children}
+  </span>
+);
+```
+
+```ts title="@/components/admin/reference-record-context.ts"
+import { createContext, useContext } from "react";
+import type { RaRecord } from "ra-core";
+
+/**
+ * The record a diff compares the current record against.
+ *
+ * Set by `<RevisionDetails>`, read by `<FieldDiff>` and `<SmartFieldDiff>`.
+ */
+export const ReferenceRecordContext = createContext<RaRecord | undefined>(
+  undefined,
+);
+
+export const ReferenceRecordContextProvider = ReferenceRecordContext.Provider;
+
+export const useReferenceRecordContext = () =>
+  useContext(ReferenceRecordContext);
+```
