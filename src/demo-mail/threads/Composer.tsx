@@ -69,14 +69,6 @@ const requireAddresses = Object.assign(
   { isRequired: true },
 );
 
-/**
- * Any separator, for the draft saved as the user types: a draft holding
- * "a@x.com; b@x.com" gets two recipients, not one made of both. A valid value
- * has commas only, which gives the same addresses as parseAddresses.
- */
-const splitAddresses = (value?: string) =>
-  (value ?? "").split(/[\s,;]+/).filter(Boolean);
-
 const toContacts = (addresses: string[]) =>
   addresses.map((address) => ({ name: address, email: address }));
 
@@ -85,11 +77,11 @@ const toContacts = (addresses: string[]) =>
  * resolves the names of known correspondents.
  */
 const toThreadData = (values: Partial<DraftValues>): Partial<Thread> => {
-  const [email = "", ...to] = splitAddresses(values.email);
+  const [email = "", ...to] = parseAddresses(values.email);
   return {
     email,
     to: toContacts(to),
-    cc: toContacts(splitAddresses(values.cc)),
+    cc: toContacts(parseAddresses(values.cc)),
     subject: values.subject ?? "",
     draft: values.draft ?? "",
   };

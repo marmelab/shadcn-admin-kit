@@ -8,8 +8,8 @@ import { LocalesMenuButton } from "@/components/admin/locales-menu-button";
 import { Notification } from "@/components/admin/notification";
 import { ThemeModeToggle } from "@/components/admin/theme-mode-toggle";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "../threads/useMediaQuery";
 import { MailSidebar } from "./MailSidebar";
 
 /**
@@ -19,7 +19,8 @@ import { MailSidebar } from "./MailSidebar";
  */
 export const MailLayout = ({ children }: CoreLayoutProps) => {
   const translate = useTranslate();
-  const isMobile = useIsMobile();
+  // The width where Sonner applies mobileOffset
+  const isPhone = useMediaQuery("(max-width: 600px)");
   const [errorInfo, setErrorInfo] = useState<ErrorInfo | undefined>(undefined);
   const handleError = (_: unknown, info: ErrorInfo) => {
     setErrorInfo(info);
@@ -66,10 +67,10 @@ export const MailLayout = ({ children }: CoreLayoutProps) => {
       <Notification
         // At the bottom, a toast covers the Send buttons of a phone screen. At
         // the top, it covers the header only, not the thread toolbar.
-        position={isMobile ? "top-center" : "bottom-center"}
+        position={isPhone ? "top-center" : "bottom-center"}
         mobileOffset={{ top: 0 }}
         // Its close button would stick out of the screen, a swipe closes it
-        closeButton={!isMobile}
+        closeButton={!isPhone}
         containerAriaLabel={translate("mail.notification.list")}
         toastOptions={{
           closeButtonAriaLabel: translate("mail.notification.close"),

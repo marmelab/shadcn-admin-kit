@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import type { UpdateParams, UpdateResult } from "ra-core";
+import type { DataProvider, UpdateParams, UpdateResult } from "ra-core";
 import { deferred, makeThread } from "../test/fixtures";
 import { MailTestContext } from "../test/MailTestContext";
 import type { Thread } from "../types";
@@ -21,11 +21,12 @@ const pendingUpdates = (thread: Thread) => {
     });
     return promise;
   });
+  const dataProvider: Partial<DataProvider> = {
+    getOne: (async () => ({ data: stored })) as DataProvider["getOne"],
+    update: update as DataProvider["update"],
+  };
   return {
-    dataProvider: {
-      getOne: async () => ({ data: stored }),
-      update,
-    },
+    dataProvider,
     update,
     releaseAll: () => releases.splice(0).forEach((release) => release()),
   };
@@ -34,7 +35,6 @@ const pendingUpdates = (thread: Thread) => {
 const renderMenu = (thread: Thread) => {
   const server = pendingUpdates(thread);
   const screen = render(
-    // @ts-expect-error the test data provider methods
     <MailTestContext thread={thread} dataProvider={server.dataProvider}>
       <ThreadMoreMenu />
     </MailTestContext>,
