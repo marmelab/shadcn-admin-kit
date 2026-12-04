@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { RecordContextProvider, useListContext, useTranslate } from "ra-core";
+import { RecordsIterator, useListContext, useTranslate } from "ra-core";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Thread } from "../types";
 import { ThreadListItem } from "./ThreadListItem";
@@ -63,8 +63,8 @@ export const ThreadListItems = ({
 
   return (
     <div className="flex flex-col gap-2">
-      {data.map((thread, index) => (
-        <RecordContextProvider key={thread.id} value={thread}>
+      <RecordsIterator<Thread>
+        render={(thread, index) => (
           <ThreadListItem
             selected={thread.id === selectedId}
             checked={selectedIds.includes(thread.id)}
@@ -73,8 +73,8 @@ export const ThreadListItems = ({
             // entry, so that closing the thread goes back to the list
             replace={replace}
           />
-        </RecordContextProvider>
-      ))}
+        )}
+      />
     </div>
   );
 };

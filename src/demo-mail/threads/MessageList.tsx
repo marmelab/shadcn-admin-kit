@@ -1,30 +1,21 @@
 import {
-  RecordContextProvider,
-  useListContext,
+  RecordsIterator,
   useLocaleState,
   useRecordContext,
   useTranslate,
 } from "ra-core";
 import { DateField } from "@/components/admin/date-field";
-import { Separator } from "@/components/ui/separator";
 import type { Message } from "../types";
 import { formatContacts } from "./formatContacts";
 
 /** Messages of the thread, oldest first (inside a ReferenceManyField) */
-export const MessageList = () => {
-  const { data, isPending } = useListContext<Message>();
-  if (isPending || !data) return null;
-  return (
-    <div className="flex flex-col">
-      {data.map((message, index) => (
-        <RecordContextProvider key={message.id} value={message}>
-          {index > 0 ? <Separator /> : null}
-          <MessageItem />
-        </RecordContextProvider>
-      ))}
-    </div>
-  );
-};
+export const MessageList = () => (
+  <div className="flex flex-col divide-y">
+    <RecordsIterator>
+      <MessageItem />
+    </RecordsIterator>
+  </div>
+);
 
 const MessageItem = () => {
   const message = useRecordContext<Message>();
