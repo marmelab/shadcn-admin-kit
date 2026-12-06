@@ -176,7 +176,7 @@ export const AutocompleteInput = (
       field.onChange(getChoiceValue(choice));
       setOpen(false);
     },
-    [field, getChoiceValue, isRequired, handleReset, setOpen],
+    [field, getChoiceValue, isRequired, handleReset],
   );
 
   const {

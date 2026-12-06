@@ -197,7 +197,7 @@ const ReviewListDesktop = ({ selectedRow }: { selectedRow?: number }) => {
       }}
       rowClassName={(record: Review) => {
         let className = "";
-        if (selectedRow != undefined && record.id === selectedRow) {
+        if (selectedRow !== undefined && record.id === selectedRow) {
           className = "bg-input";
         }
         switch (record.status) {

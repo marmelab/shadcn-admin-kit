@@ -54,6 +54,13 @@ export default tseslint.config(
         "error",
         { fixStyle: "separate-type-imports" },
       ],
+      eqeqeq: ["error", "always", { null: "ignore" }],
+      "no-restricted-globals": [
+        "error",
+        { name: "isNaN", message: "Use Number.isNaN instead." },
+      ],
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "@typescript-eslint/no-invalid-void-type": "error",
     },
   },
   {

@@ -64,10 +64,8 @@ const toggleFilter = (value: any, filters: any) => {
 
   if (isSelected) {
     const keysToRemove = Object.keys(value);
-    return Object.keys(filters).reduce(
-      (acc, key) =>
-        keysToRemove.includes(key) ? acc : { ...acc, [key]: filters[key] },
-      {},
+    return Object.fromEntries(
+      Object.entries(filters).filter(([key]) => !keysToRemove.includes(key)),
     );
   }
 

@@ -100,8 +100,12 @@ export const FilterFormBase = (props: FilterFormBaseProps) => {
   };
 
   const handleHide = useCallback(
-    (event: React.MouseEvent<HTMLElement>) =>
-      hideFilter(event.currentTarget.dataset.key!),
+    (event: React.MouseEvent<HTMLElement>) => {
+      const key = event.currentTarget.dataset.key;
+      if (key) {
+        hideFilter(key);
+      }
+    },
     [hideFilter],
   );
 
@@ -286,7 +290,7 @@ export const FilterButton = (props: FilterButtonProps) => {
       }, 50);
       setOpen(false);
     },
-    [showFilter, setOpen],
+    [showFilter],
   );
 
   const handleRemove = useCallback(
@@ -294,7 +298,7 @@ export const FilterButton = (props: FilterButtonProps) => {
       hideFilter(source);
       setOpen(false);
     },
-    [hideFilter, setOpen],
+    [hideFilter],
   );
 
   // add query dialog state
@@ -480,6 +484,21 @@ export const FilterButtonMenuItem = React.forwardRef<
     });
   }, [filter.props.source, onHide]);
 
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (filter.props.disabled) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        if (displayed) {
+          handleHide();
+        } else {
+          handleShow();
+        }
+      }
+    },
+    [displayed, filter.props.disabled, handleHide, handleShow],
+  );
+
   return (
     <div
       className={cn(
@@ -491,6 +510,8 @@ export const FilterButtonMenuItem = React.forwardRef<
       onClick={
         filter.props.disabled ? undefined : displayed ? handleHide : handleShow
       }
+      onKeyDown={handleKeyDown}
+      tabIndex={filter.props.disabled ? -1 : 0}
       ref={ref}
       role="menuitemcheckbox"
       aria-checked={displayed}
