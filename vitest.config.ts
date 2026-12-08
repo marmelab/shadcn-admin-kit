@@ -16,6 +16,7 @@ export default defineConfig({
       "src/components/admin/**/*.spec.{ts,tsx}",
       "src/components/rich-text-input/**/*.spec.{ts,tsx}",
       "src/{hooks,lib,stories}/**/*.spec.{ts,tsx}",
+      "src/demo-mail/**/*.spec.{ts,tsx}",
     ],
     browser: {
       enabled: true,
