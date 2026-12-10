@@ -266,9 +266,7 @@ export const AutocompleteInput = (
               {/* We handle the filtering ourselves */}
               <Command shouldFilter={!isFromReference}>
                 <CommandInput
-                  placeholder={translate("ra.action.search", {
-                    _: "Search...",
-                  })}
+                  placeholder={placeholder}
                   value={filterValue}
                   onValueChange={(filter) => {
                     setFilterValue(filter);
@@ -284,8 +282,8 @@ export const AutocompleteInput = (
                 />
                 <CommandList ref={listRef}>
                   <CommandEmpty>
-                    {translate("ra.navigation.no_results", {
-                      name: "matching item",
+                    {translate("ra.message.no_results", {
+                      _: "No results found.",
                     })}
                   </CommandEmpty>
                   <CommandGroup>

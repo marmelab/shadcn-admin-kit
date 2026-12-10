@@ -9,6 +9,7 @@ import {
   OnCreate,
   Required,
   WithMismatchedOptionTextAndValue,
+  WithoutLabel,
   WithoutValue,
 } from "@/stories/autocomplete-input.stories";
 
@@ -137,5 +138,22 @@ describe("<AutocompleteInput />", () => {
     expect(
       screen.getByRole("button", { name: "Clear value" }).all(),
     ).toHaveLength(0);
+  });
+
+  it("should use the placeholder prop in the dropdown search", async () => {
+    const screen = render(<WithoutLabel />);
+    await screen.getByRole("combobox", { name: "Select a tag" }).click();
+    await expect
+      .element(screen.getByPlaceholder("Select a tag"))
+      .toBeInTheDocument();
+  });
+
+  it("should show a translated empty message when no choice matches", async () => {
+    const screen = render(<Basic />);
+    await screen.getByRole("combobox").click();
+    await userEvent.type(screen.getByPlaceholder("Search"), "zzzz");
+    await expect
+      .element(screen.getByText("No results found."))
+      .toBeInTheDocument();
   });
 });
