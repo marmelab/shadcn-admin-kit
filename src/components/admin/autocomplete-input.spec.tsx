@@ -9,6 +9,7 @@ import {
   OnCreate,
   Required,
   WithMismatchedOptionTextAndValue,
+  WithoutLabel,
   WithoutValue,
 } from "@/stories/autocomplete-input.stories";
 
@@ -24,7 +25,7 @@ describe("<AutocompleteInput />", () => {
     // By label, as the open popover has a search combobox too
     const combobox = screen.getByRole("combobox", { name: "Tag" });
     await combobox.click();
-    await userEvent.type(screen.getByPlaceholder("Search..."), "Zola");
+    await userEvent.type(screen.getByPlaceholder("Search"), "Zola");
 
     await screen.getByRole("option", { name: "Create Zola" }).click();
 
@@ -48,7 +49,7 @@ describe("<AutocompleteInput />", () => {
     await expect
       .element(options.nth(4))
       .toHaveTextContent("Start typing to create a new tag");
-    const searchInput = screen.getByPlaceholder("Search...");
+    const searchInput = screen.getByPlaceholder("Search");
     await userEvent.type(searchInput, "New Tag");
 
     await expect.poll(() => screen.getByRole("option").all()).toHaveLength(1);
@@ -69,7 +70,7 @@ describe("<AutocompleteInput />", () => {
     expect(allOptions.all()).toHaveLength(159);
 
     // Type a filter that matches only 3 choice
-    const searchInput = screen.getByPlaceholder("Search...");
+    const searchInput = screen.getByPlaceholder("Search");
     await userEvent.type(searchInput, "aus");
 
     // Only "Sarah Wilson", "Lisa Rodriguez" and Tom Anderson should remain
@@ -137,5 +138,22 @@ describe("<AutocompleteInput />", () => {
     expect(
       screen.getByRole("button", { name: "Clear value" }).all(),
     ).toHaveLength(0);
+  });
+
+  it("should use the placeholder prop in the dropdown search", async () => {
+    const screen = render(<WithoutLabel />);
+    await screen.getByRole("combobox", { name: "Select a tag" }).click();
+    await expect
+      .element(screen.getByPlaceholder("Select a tag"))
+      .toBeInTheDocument();
+  });
+
+  it("should show a translated empty message when no choice matches", async () => {
+    const screen = render(<Basic />);
+    await screen.getByRole("combobox").click();
+    await userEvent.type(screen.getByPlaceholder("Search"), "zzzz");
+    await expect
+      .element(screen.getByText("No results found."))
+      .toBeInTheDocument();
   });
 });
