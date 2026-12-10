@@ -29,7 +29,7 @@ const authProvider: AuthProvider = {
   checkError: () => Promise.resolve(),
   getPermissions: () => Promise.resolve(),
   canAccess: ({ resource, action }) =>
-    Promise.resolve(resource == "products" && action === "list" ? false : true),
+    Promise.resolve(resource === "products" && action === "list" ? false : true),
 };
 
 export const Basic = () => (

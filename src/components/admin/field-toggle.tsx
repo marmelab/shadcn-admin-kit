@@ -98,7 +98,9 @@ export const FieldToggle = (props: FieldToggleProps) => {
     }
 
     if (dropItem && list && dropItem.closest("ul") === list) {
-      if (onMove) onMove(selectedItem.dataset.index!, dropIndex.current!);
+      if (onMove && selectedItem.dataset.index != null) {
+        onMove(selectedItem.dataset.index, dropIndex.current);
+      }
     } else {
       event.preventDefault();
       event.stopPropagation();
@@ -117,8 +119,6 @@ export const FieldToggle = (props: FieldToggleProps) => {
 
   return (
     <li
-      key={source}
-      role="option"
       draggable={onMove ? "true" : undefined}
       onDrag={onMove ? handleDrag : undefined}
       onDragStart={onMove ? handleDragStart : undefined}

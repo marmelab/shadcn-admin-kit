@@ -354,7 +354,7 @@ function DataTableHeadCell<
   const translateLabel = useTranslateLabel();
   const { storeKey, defaultHiddenColumns } = useDataTableStoreContext();
   const [hiddenColumns] = useStore<string[]>(storeKey, defaultHiddenColumns);
-  const isColumnHidden = hiddenColumns.includes(source!);
+  const isColumnHidden = source ? hiddenColumns.includes(source) : false;
   if (isColumnHidden) return null;
 
   const nextSortOrder =
@@ -439,7 +439,7 @@ function DataTableCell<
   const { storeKey, defaultHiddenColumns } = useDataTableStoreContext();
   const [hiddenColumns] = useStore<string[]>(storeKey, defaultHiddenColumns);
   const record = useRecordContext<RecordType>();
-  const isColumnHidden = hiddenColumns.includes(source!);
+  const isColumnHidden = source ? hiddenColumns.includes(source) : false;
   if (isColumnHidden) return null;
   if (!render && !field && !children && !source) {
     throw new Error(
@@ -461,7 +461,9 @@ function DataTableCell<
           ? record && render(record)
           : field
             ? createElement(field, { source })
-            : get(record, source!))}
+            : source
+              ? get(record, source)
+              : null)}
     </TableCell>
   );
 }

@@ -24,4 +24,17 @@ describe("<SelectInput />", () => {
     await screen.getByRole("option", { name: "They/Them" }).click();
     await expect.element(trigger).toHaveTextContent("They/Them");
   });
+
+  it("should let users clear the value with the clear button", async () => {
+    const screen = render(<Basic />);
+    const trigger = screen.getByRole("combobox");
+    await expect.element(trigger).toHaveTextContent("He/Him");
+
+    await screen.getByRole("button", { name: "Clear value" }).click();
+
+    await expect.element(trigger).not.toHaveTextContent("He/Him");
+    expect(
+      screen.getByRole("button", { name: "Clear value" }).all(),
+    ).toHaveLength(0);
+  });
 });

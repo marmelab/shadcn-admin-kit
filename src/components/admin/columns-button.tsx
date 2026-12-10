@@ -199,6 +199,7 @@ export const ColumnsSelector = ({ children }: ColumnsSelectorProps) => {
           <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           {columnFilter && (
             <button
+              type="button"
               onClick={() => setColumnFilter("")}
               className="absolute right-8 top-2 h-4 w-4 text-muted-foreground"
               aria-label="Clear"
@@ -209,12 +210,12 @@ export const ColumnsSelector = ({ children }: ColumnsSelectorProps) => {
         </div>
       )}
       <ul className="max-h-[50vh] p-1 overflow-auto">
-        {paddedColumnRanks.map((position, index) => (
-          <DataTableColumnRankContext.Provider value={position} key={index}>
-            <DataTableColumnFilterContext.Provider
-              value={columnFilter}
-              key={index}
-            >
+        {paddedColumnRanks.map((position) => (
+          <DataTableColumnRankContext.Provider
+            value={position}
+            key={position}
+          >
+            <DataTableColumnFilterContext.Provider value={columnFilter}>
               {childrenArray[position]}
             </DataTableColumnFilterContext.Provider>
           </DataTableColumnRankContext.Provider>
@@ -265,7 +266,7 @@ export const ColumnsSelectorItem = <
     resource,
     source,
   }) as string;
-  const isColumnHidden = hiddenColumns.includes(source!);
+  const isColumnHidden = source ? hiddenColumns.includes(source) : false;
   const isColumnFiltered = fieldLabelMatchesFilter(fieldLabel, columnFilter);
 
   const handleMove = (
@@ -280,43 +281,44 @@ export const ColumnsSelectorItem = <
             Math.max(Number(index1), Number(index2 || 0)) + 1,
           )
         : columnRanks;
-    const index1Pos = colRanks.findIndex((index) => index == Number(index1));
-    const index2Pos = colRanks.findIndex((index) => index == Number(index2));
+    const index1Pos = colRanks.findIndex((index) => index === Number(index1));
+    const index2Pos = colRanks.findIndex((index) => index === Number(index2));
     if (index1Pos === -1 || index2Pos === -1) {
       return;
     }
-    let newColumnRanks;
-    if (index1Pos > index2Pos) {
-      newColumnRanks = [
-        ...colRanks.slice(0, index2Pos),
-        colRanks[index1Pos],
-        ...colRanks.slice(index2Pos, index1Pos),
-        ...colRanks.slice(index1Pos + 1),
-      ];
-    } else {
-      newColumnRanks = [
-        ...colRanks.slice(0, index1Pos),
-        ...colRanks.slice(index1Pos + 1, index2Pos + 1),
-        colRanks[index1Pos],
-        ...colRanks.slice(index2Pos + 1),
-      ];
-    }
+    const newColumnRanks =
+      index1Pos > index2Pos
+        ? [
+            ...colRanks.slice(0, index2Pos),
+            colRanks[index1Pos],
+            ...colRanks.slice(index2Pos, index1Pos),
+            ...colRanks.slice(index1Pos + 1),
+          ]
+        : [
+            ...colRanks.slice(0, index1Pos),
+            ...colRanks.slice(index1Pos + 1, index2Pos + 1),
+            colRanks[index1Pos],
+            ...colRanks.slice(index2Pos + 1),
+          ];
     setColumnRanks(newColumnRanks);
   };
 
   return isColumnFiltered ? (
     <FieldToggle
       key={columnRank}
-      source={source!}
+      source={source ?? ""}
       label={fieldLabel}
       index={String(columnRank)}
       selected={!isColumnHidden}
-      onToggle={() =>
-        isColumnHidden
-          ? setHiddenColumns(
-              hiddenColumns.filter((column) => column !== source!),
-            )
-          : setHiddenColumns([...hiddenColumns, source!])
+      onToggle={
+        source
+          ? () =>
+              isColumnHidden
+                ? setHiddenColumns(
+                    hiddenColumns.filter((column) => column !== source),
+                  )
+                : setHiddenColumns([...hiddenColumns, source])
+          : undefined
       }
       onMove={handleMove}
     />
