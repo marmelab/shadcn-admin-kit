@@ -6,3 +6,4 @@ allowBuilds:
   sharp: true
 overrides:
   cross-spawn: ^7.1.0
+  astro-rehype-relative-markdown-links>zod: ^4.6.6
