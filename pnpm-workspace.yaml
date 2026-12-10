@@ -4,3 +4,5 @@ allowBuilds:
   esbuild: true
   msw: true
   sharp: true
+overrides:
+  cross-spawn: ^7.1.0
