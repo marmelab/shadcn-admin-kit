@@ -33,3 +33,21 @@ export const ShowTime = () => (
     <DateField showTime source={"created_at"} />
   </Wrapper>
 );
+
+export const DateString = ({
+  options,
+}: {
+  options?: Intl.DateTimeFormatOptions;
+}) => (
+  <ThemeProvider>
+    <CoreAdminContext i18nProvider={i18nProvider}>
+      <RecordContextProvider value={{ id: 1, published_at: "2017-04-23" }}>
+        <DateField source="published_at" locales="en-US" options={options} />
+      </RecordContextProvider>
+    </CoreAdminContext>
+  </ThemeProvider>
+);
+
+export const DateStringWithOptions = () => (
+  <DateString options={{ year: "numeric", month: "long", day: "numeric" }} />
+);
