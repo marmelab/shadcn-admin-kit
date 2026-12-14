@@ -40,7 +40,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
               _:
                 typeof error === "string"
                   ? error
-                  : error && error.message
+                  : error?.message
                     ? error.message
                     : undefined,
             },
@@ -56,6 +56,7 @@ export const LoginPage = (props: { redirectTo?: string }) => {
           <div className="absolute inset-0 bg-zinc-900" />
           <div className="relative z-20 flex items-center text-lg font-medium">
             <svg
+              aria-hidden="true"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
               fill="none"

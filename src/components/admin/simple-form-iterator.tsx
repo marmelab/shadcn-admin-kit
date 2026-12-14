@@ -105,7 +105,7 @@ export const SimpleFormIterator = (props: SimpleFormIteratorProps) => {
           {fields.map((member, index) => (
             <RecordContextProvider
               key={member.id}
-              value={(records && records[index]) || {}}
+              value={records?.[index] || {}}
             >
               <SimpleFormIteratorItem
                 disabled={disabled}
@@ -209,7 +209,7 @@ export const SimpleFormIteratorItem = React.forwardRef(
       if (typeof disableRemove === "boolean") {
         return disableRemove;
       }
-      return disableRemove && disableRemove(record);
+      return disableRemove?.(record);
     };
 
     const label =

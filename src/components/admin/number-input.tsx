@@ -122,5 +122,5 @@ const convertStringToNumber = (value?: string | null) => {
   }
   const float = parseFloat(value);
 
-  return isNaN(float) ? 0 : float;
+  return Number.isNaN(float) ? 0 : float;
 };

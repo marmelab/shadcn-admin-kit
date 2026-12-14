@@ -50,7 +50,9 @@ export const ReferenceField = <
 
   return id == null ? (
     typeof empty === "string" ? (
-      <>{empty && translate(empty, { _: empty })}</>
+      empty ? (
+        translate(empty, { _: empty })
+      ) : null
     ) : (
       empty
     )
@@ -113,7 +115,9 @@ export const ReferenceFieldView = <
   }
   if (!referenceRecord && empty !== false) {
     return typeof empty === "string" ? (
-      <>{empty && translate(empty, { _: empty })}</>
+      empty ? (
+        translate(empty, { _: empty })
+      ) : null
     ) : (
       empty
     );

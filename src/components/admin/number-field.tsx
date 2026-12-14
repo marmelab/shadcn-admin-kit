@@ -76,7 +76,9 @@ export interface NumberFieldProps<
 }
 
 const defaultTransform = (value: any) =>
-  value && typeof value === "string" && !isNaN(value as any) ? +value : value;
+  value && typeof value === "string" && !Number.isNaN(Number(value))
+    ? +value
+    : value;
 
 const hasNumberFormat = !!(
   typeof Intl === "object" &&

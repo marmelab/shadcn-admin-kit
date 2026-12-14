@@ -214,13 +214,12 @@ const SaveButton = <RecordType extends RaRecord = RaRecord>(
   const handleSubmit = useCallback(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async (values: any) => {
-      let errors;
-      if (saveContext?.save) {
-        errors = await saveContext.save(values, {
-          ...mutationOptions,
-          transform,
-        });
-      }
+      const errors = saveContext?.save
+        ? await saveContext.save(values, {
+            ...mutationOptions,
+            transform,
+          })
+        : undefined;
       if (errors != null) {
         setSubmissionErrors(errors, form.setError);
       }

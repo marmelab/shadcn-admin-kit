@@ -74,16 +74,16 @@ export const ExportButton = (props: ExportButtonProps) => {
       }
 
       getData({ maxResults, meta })
-        .then(
-          (data) =>
-            exporter &&
-            exporter(
+        .then((data) => {
+          if (exporter) {
+            return exporter(
               data,
               fetchRelatedRecords(dataProvider),
               dataProvider,
               resource,
-            ),
-        )
+            );
+          }
+        })
         .catch((error) => {
           console.error(error);
           notify("HTTP Error", { type: "error" });

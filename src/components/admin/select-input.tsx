@@ -243,8 +243,10 @@ export const SelectInput = (props: SelectInputProps) => {
     finalChoices = [...finalChoices, createItem];
   }
 
+  const isClearable = !field.disabled && field.value && field.value !== emptyValue;
+
   // Handle reset functionality
-  const handleReset = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleReset = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     field.onChange(emptyValue);
   };
@@ -281,7 +283,10 @@ export const SelectInput = (props: SelectInputProps) => {
               aria-label={accessibleName}
               aria-labelledby={hasLabel ? labelId : undefined}
             >
-              <SelectValue placeholder={renderEmptyItemOption()}>
+              <SelectValue
+                className={cn(isClearable && "pr-6")}
+                placeholder={renderEmptyItemOption()}
+              >
                 {(value: string | null) => {
                   if (!value || value === emptyValue) {
                     return renderEmptyItemOption();
@@ -293,16 +298,6 @@ export const SelectInput = (props: SelectInputProps) => {
                   return choice ? renderMenuItemOption(choice) : value;
                 }}
               </SelectValue>
-
-              {field.value && field.value !== emptyValue ? (
-                <div
-                  role="button"
-                  className="p-0 ml-auto pointer-events-auto hover:bg-transparent text-muted-foreground opacity-50 hover:opacity-100"
-                  onClick={handleReset}
-                >
-                  <X className="h-4 w-4" />
-                </div>
-              ) : null}
             </SelectTrigger>
             <SelectContent>
               {finalChoices?.map((choice) => {
@@ -326,6 +321,18 @@ export const SelectInput = (props: SelectInputProps) => {
               })}
             </SelectContent>
           </Select>
+          {isClearable ? (
+            <button
+              type="button"
+              className="absolute right-7 top-1/2 -translate-y-1/2 p-0 cursor-pointer text-muted-foreground opacity-50 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              onClick={handleReset}
+              aria-label={translate("ra.action.clear_input_value", {
+                _: "Clear value",
+              })}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
         <InputHelperText helperText={helperText} />
       </FormField>
