@@ -78,8 +78,7 @@ export const AutocompleteArrayInput = (
       translateChoice?: boolean;
       placeholder?: string;
       inputText?:
-        | React.ReactNode
-        | ((option: any | undefined) => React.ReactNode);
+        React.ReactNode | ((option: any | undefined) => React.ReactNode);
     },
 ) => {
   const {
@@ -101,6 +100,10 @@ export const AutocompleteArrayInput = (
     setFilters,
   } = useChoicesContext(props);
   const { id, field, isRequired } = useInput({ ...props, source });
+  // field.disabled is also true when the whole form is disabled
+  const isDisabled = !!field.disabled;
+  const isReadOnly = !!props.readOnly;
+  const canEdit = !isDisabled && !isReadOnly;
   const translate = useTranslate();
   const { placeholder = translate("ra.action.search", { _: "Search..." }) } =
     props;
@@ -121,6 +124,9 @@ export const AutocompleteArrayInput = (
   const [open, setOpen] = React.useState(false);
 
   const handleUnselect = useEvent((choice: any) => {
+    if (!canEdit) {
+      return;
+    }
     field.onChange(
       field.value.filter((v: any) => v !== getChoiceValue(choice)),
     );
@@ -130,7 +136,7 @@ export const AutocompleteArrayInput = (
     const input = inputRef.current;
     if (input) {
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (input.value === "") {
+        if (input.value === "" && canEdit) {
           field.onChange(field.value.slice(0, -1));
         }
       }
@@ -163,6 +169,9 @@ export const AutocompleteArrayInput = (
   );
 
   const handleChange = useEvent((choice: any) => {
+    if (!canEdit) {
+      return;
+    }
     setFilterValue("");
     if (isFromReference) {
       setFilters(filterToQuery(""));
@@ -224,29 +233,31 @@ export const AutocompleteArrayInput = (
                 {selectedChoices.map((choice) => (
                   <Badge key={getChoiceValue(choice)} variant="outline">
                     {getInputText(choice)}
-                    <button
-                      className="ml-1 rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
+                    {canEdit && (
+                      <button
+                        className="ml-1 rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            handleUnselect(choice);
+                          }
+                        }}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
                           handleUnselect(choice);
-                        }
-                      }}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleUnselect(choice);
-                      }}
-                    >
-                      <span className="sr-only">
-                        {translate("ra.action.remove", {
-                          _: "Remove",
-                        })}
-                      </span>
-                      <X className="h-3 w-3" />
-                    </button>
+                        }}
+                      >
+                        <span className="sr-only">
+                          {translate("ra.action.remove", {
+                            _: "Remove",
+                          })}
+                        </span>
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
                   </Badge>
                 ))}
                 {/* Avoid having the "Search" Icon by not using CommandInput */}
@@ -265,7 +276,9 @@ export const AutocompleteArrayInput = (
                     }
                   }}
                   onBlur={() => setOpen(false)}
-                  onFocus={() => setOpen(true)}
+                  onFocus={() => setOpen(canEdit)}
+                  disabled={isDisabled}
+                  readOnly={isReadOnly}
                   placeholder={placeholder}
                   className="ml-2 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
                 />

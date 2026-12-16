@@ -73,6 +73,22 @@ export const Basic = ({ theme }: { theme: "system" | "light" | "dark" }) => (
   </StoryWrapper>
 );
 
+export const Disabled = ({ theme }: { theme: "system" | "light" | "dark" }) => (
+  <StoryWrapper theme={theme}>
+    <SimpleForm>
+      <AutocompleteArrayInput source="tags" choices={choices} disabled />
+    </SimpleForm>
+  </StoryWrapper>
+);
+
+export const ReadOnly = ({ theme }: { theme: "system" | "light" | "dark" }) => (
+  <StoryWrapper theme={theme}>
+    <SimpleForm>
+      <AutocompleteArrayInput source="tags" choices={choices} readOnly />
+    </SimpleForm>
+  </StoryWrapper>
+);
+
 type TagChoice = { id: string; name: string };
 
 const toChoice = (name: string): TagChoice => ({

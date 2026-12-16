@@ -3,12 +3,50 @@ import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import {
+  Basic,
   Create,
+  Disabled,
   OnCreate,
+  ReadOnly,
   WithMismatchedOptionTextAndValue,
 } from "@/stories/autocomplete-array-input.stories";
 
 describe("<AutocompleteArrayInput />", () => {
+  it("should remove the last value with Backspace when the input is empty", async () => {
+    const screen = render(<Basic theme="light" />);
+    const removeTech = screen.getByRole("button", { name: "Remove" });
+    await expect.element(removeTech).toBeInTheDocument();
+
+    await screen.getByPlaceholder("Search").click();
+    await userEvent.keyboard("{Backspace}");
+
+    await expect.element(removeTech).not.toBeInTheDocument();
+  });
+
+  it("should not let users change the value when disabled", async () => {
+    const screen = render(<Disabled theme="light" />);
+
+    await expect.element(screen.getByText("Tech")).toBeInTheDocument();
+    await expect.element(screen.getByPlaceholder("Search")).toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Remove" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("should not let users change the value when read-only", async () => {
+    const screen = render(<ReadOnly theme="light" />);
+    await screen.getByPlaceholder("Search").click();
+    await userEvent.keyboard("{Backspace}");
+
+    await expect.element(screen.getByText("Tech")).toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Remove" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("option", { name: "News" }))
+      .not.toBeInTheDocument();
+  });
+
   it("should filter choices by their text label", async () => {
     const screen = render(<WithMismatchedOptionTextAndValue />);
     const searchInput = screen.getByPlaceholder("Search");

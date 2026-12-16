@@ -57,6 +57,7 @@ The form value for the source must be an array of the selected values, e.g.
 | `create` | Optional | `Element` | `-` | A React Element to render when users want to create a new choice |
 | `createItemLabel` | Optional | `string` &#124; `(filter: string) => ReactNode` | `ra.action .create_item` | The label for the menu item allowing users to create a new choice. Used when the filter is not empty. |
 | `createLabel` | Optional | `string` &#124; `ReactNode` | - | The label used as hint to let users know they can create a new choice. Displayed when the filter is empty. |
+| `disabled` | Optional | `boolean` | `false` | If true, the input is disabled and its value can't be changed |
 | `disableValue` | Optional | `string` | `disabled` | The value to use for the disabled state |
 | `filterToQuery` | Optional | `(text:string)=>object` | `{ q: text }` | Server filter mapping |
 | `format` | Optional | `function` | - | Function to convert the value sent by the API to the value used by the form |
@@ -67,6 +68,7 @@ The form value for the source must be an array of the selected values, e.g.
 | `optionValue` | Optional | `string` | `id` | Field name of record containing the value to use as input value |
 | `parse` | Optional | `function` | - | Function to convert the value from the form to the value sent to the API |
 | `placeholder` | Optional | `string` | 'Search…' | Input placeholder |
+| `readOnly` | Optional | `boolean` | `false` | If true, the selected choices are displayed but can't be changed |
 | `translateChoice` | Optional | `boolean` | `!isFromReference` | Translate labels |
 | `validate` | Optional | `Validator \| Validator[]` | - | Validation |
 

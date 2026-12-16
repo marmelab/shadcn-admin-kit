@@ -87,8 +87,7 @@ export const AutocompleteInput = (
       translateChoice?: boolean;
       placeholder?: string;
       inputText?:
-        | React.ReactNode
-        | ((option: any | undefined) => React.ReactNode);
+        React.ReactNode | ((option: any | undefined) => React.ReactNode);
     } & Pick<PopoverPrimitive.Root.Props, "modal">,
 ) => {
   const {
@@ -118,7 +117,15 @@ export const AutocompleteInput = (
   const hasLabel = props.label !== false;
   const accessibleName =
     !hasLabel && props.placeholder ? placeholder : undefined;
-  const isClearable = !isRequired && field.value != null && field.value !== "";
+  // field.disabled is also true when the whole form is disabled
+  const isDisabled = !!field.disabled;
+  const isReadOnly = !!props.readOnly;
+  const isClearable =
+    !isRequired &&
+    !isDisabled &&
+    !isReadOnly &&
+    field.value != null &&
+    field.value !== "";
 
   const getRecordRepresentation = useGetRecordRepresentation(resource);
   const { getChoiceText, getChoiceValue } = useChoices({
@@ -151,6 +158,9 @@ export const AutocompleteInput = (
   );
 
   const handleOpenChange = useEvent((isOpen: boolean) => {
+    if (isOpen && (isDisabled || isReadOnly)) {
+      return;
+    }
     setOpen(isOpen);
     // Reset the filter when the popover is closed
     if (!isOpen) {
@@ -227,6 +237,8 @@ export const AutocompleteInput = (
                     variant="outline"
                     role="combobox"
                     aria-expanded={open}
+                    aria-readonly={isReadOnly || undefined}
+                    disabled={isDisabled}
                     aria-label={accessibleName}
                     aria-labelledby={hasLabel ? uniqueId : undefined}
                     className="w-full justify-between h-auto py-1.75 font-normal"
