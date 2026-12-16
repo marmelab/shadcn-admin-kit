@@ -181,6 +181,28 @@ export const Required = () => (
   </Wrapper>
 );
 
+export const Disabled = () => (
+  <Wrapper>
+    <AutocompleteInput
+      source="tag_id"
+      choices={tags}
+      optionText="label"
+      disabled
+    />
+  </Wrapper>
+);
+
+export const ReadOnly = () => (
+  <Wrapper>
+    <AutocompleteInput
+      source="tag_id"
+      choices={tags}
+      optionText="label"
+      readOnly
+    />
+  </Wrapper>
+);
+
 export const WithoutLabel = () => (
   <Wrapper>
     <AutocompleteInput

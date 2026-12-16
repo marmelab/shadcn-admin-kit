@@ -5,8 +5,10 @@ import { userEvent } from "vitest/browser";
 import {
   Basic,
   Create,
+  Disabled,
   InsideArrayInputWithValidation,
   OnCreate,
+  ReadOnly,
   Required,
   WithMismatchedOptionTextAndValue,
   WithoutLabel,
@@ -16,6 +18,31 @@ import {
 describe("<AutocompleteInput />", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("should not let users change the value when disabled", async () => {
+    const screen = render(<Disabled />);
+    const combobox = screen.getByRole("combobox", { name: "Tag" });
+
+    await expect.element(combobox).toHaveTextContent("Enthusiast");
+    await expect.element(combobox).toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Clear value" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("should not let users change the value when read-only", async () => {
+    const screen = render(<ReadOnly />);
+    const combobox = screen.getByRole("combobox", { name: "Tag" });
+    await combobox.click();
+
+    await expect
+      .element(screen.getByRole("option", { name: "VIP" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "Clear value" }))
+      .not.toBeInTheDocument();
+    await expect.element(combobox).toHaveTextContent("Enthusiast");
   });
 
   it("should leave the value unchanged when onCreate returns nothing", async () => {

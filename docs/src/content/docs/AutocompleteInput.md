@@ -75,6 +75,7 @@ If you need to let users select more than one item in the list, check out the [`
 | `optionText` | Optional | `string` &#124; `Function` &#124; `Component` | `undefined` &#124; `record Representation` | Field name of record to display in the suggestion item or function using the choice object as argument |
 | `optionValue` | Optional | `string` | `id` | Field name of record containing the value to use as input value |
 | `parse` | Optional | `Function` | `-` | Callback taking the value from the input, and returning the value to be stored in the form state. |
+| `readOnly` | Optional | `boolean` | `false` | If true, the selected choice is displayed but can't be changed |
 | `setFilter` | Optional | `Function` | `null` | A callback to inform the `searchText` has changed and new `choices` can be retrieved based on this `searchText`. Signature `searchText => void`. This function is automatically set up when using `ReferenceInput`. |
 | `shouldRenderSuggestions` | Optional | `Function` | `() => true` | A function that returns a `boolean` to determine whether or not suggestions are rendered. |
 | `suggestionLimit` | Optional | `number` | `null` | Limits the numbers of suggestions that are shown in the dropdown list |
